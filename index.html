@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#0d1520" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#10233a" media="(prefers-color-scheme: light)">
+  <meta name="description" content="A mobile-first checklist for Mass Effect 1 (Legendary Edition and Original 2007) with missions, uncharted worlds, collectibles, checkpoints, and squadmate dialogue tips.">
+  <title>ME1 Checklist</title>
+  <link rel="stylesheet" href="styles.css?v=1">
+  <script src="data.js?v=1" defer></script>
+  <script src="state.js?v=1" defer></script>
+  <script src="app.js?v=1" defer></script>
+</head>
+<body>
+  <div class="app">
+    <a class="skip-link visually-hidden" href="#main">Skip to checklist</a>
+    <header class="header">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 36 36">
+          <circle cx="18" cy="18" r="14" opacity=".45"/>
+          <ellipse cx="18" cy="18" rx="13" ry="5.5" transform="rotate(-32 18 18)"/>
+          <ellipse cx="18" cy="18" rx="13" ry="5.5" transform="rotate(32 18 18)" opacity=".7"/>
+          <circle cx="18" cy="18" r="3" fill="currentColor" stroke="none"/>
+        </svg>
+      </div>
+      <div class="brand">
+        <h1>ME1 Checklist</h1>
+        <div class="brand-subline">
+          <span class="eyebrow" id="edition-badge">Legendary Edition</span>
+          <span class="save-state" id="save-state" role="status">Saved on device</span>
+        </div>
+      </div>
+      <button type="button" class="icon-button" id="menu-button" aria-label="Open settings and save menu" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+    </header>
+
+    <div class="status-strip">
+      <div class="status-progress" id="status-progress">0 / 0 done</div>
+      <div class="status-actions">
+        <button type="button" class="pill-btn" id="edition-quick-btn" aria-label="Switch between Legendary Edition and Original 2007">LE1</button>
+        <button type="button" class="pill-btn" id="undo-btn" disabled>Undo</button>
+      </div>
+    </div>
+
+    <div class="recovery-banner" id="recovery-banner" role="alert" hidden>
+      <p><strong>Saved data couldn't be read.</strong> Your original browser data has been kept untouched so nothing is lost.</p>
+      <div class="recovery-actions">
+        <button type="button" class="btn secondary" id="recovery-download">Download backup</button>
+        <button type="button" class="btn secondary" id="recovery-import">Import JSON</button>
+        <button type="button" class="btn danger" id="recovery-reset">Start fresh</button>
+      </div>
+    </div>
+
+    <main id="main" tabindex="-1"></main>
+
+    <nav class="bottom-nav" aria-label="Checklist sections">
+      <button type="button" class="nav-button" data-tab="missions" aria-current="page">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h11M9 12h11M9 19h11M4 5l1.5 1.5L7.5 4M4 12l1.5 1.5L7.5 11M4 19l1.5 1.5L7.5 18"/></svg>
+        <span>Missions</span>
+      </button>
+      <button type="button" class="nav-button" data-tab="galaxy">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(-24 12 12)"/><path d="M19.5 6.5h.01M5 17.5h.01"/></svg>
+        <span>Galaxy</span>
+      </button>
+      <button type="button" class="nav-button" data-tab="collect">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7.5 4.5v9L12 21l-7.5-4.5v-9L12 3z"/><path d="M12 12l7.5-4.5M12 12v9M12 12L4.5 7.5"/></svg>
+        <span>Collect</span>
+      </button>
+      <button type="button" class="nav-button" data-tab="squad">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c0-3.2 2.7-5.5 6-5.5s6 2.3 6 5.5"/><circle cx="17" cy="9" r="2.4"/><path d="M17.2 13.8c2.2.3 3.8 2 3.8 4.4"/></svg>
+        <span>Squad</span>
+      </button>
+    </nav>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <dialog id="dialog" closedby="any" aria-labelledby="dialog-title"></dialog>
+  <input id="import-file" type="file" accept="application/json,.json" hidden>
+</body>
+</html>
