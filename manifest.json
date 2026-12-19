@@ -3,8 +3,8 @@
   "short_name": "ME1 Checklist",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#0d1520",
-  "theme_color": "#10233a",
+  "background_color": "#101418",
+  "theme_color": "#101418",
   "icons": [
     {
       "src": "icon.svg",

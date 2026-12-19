@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#0d1520" media="(prefers-color-scheme: dark)">
-  <meta name="theme-color" content="#10233a" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#101418" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F7F9FD" media="(prefers-color-scheme: light)">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -13,10 +13,10 @@
   <title>ME1 Checklist</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=3">
-  <script src="data.js?v=3" defer></script>
-  <script src="state.js?v=3" defer></script>
-  <script src="app.js?v=3" defer></script>
+  <link rel="stylesheet" href="styles.css?v=6">
+  <script src="data.js?v=6" defer></script>
+  <script src="state.js?v=6" defer></script>
+  <script src="app.js?v=6" defer></script>
 </head>
 <body>
   <div class="app">
@@ -33,7 +33,7 @@
       <div class="brand">
         <div class="brand-title-row">
           <h1>ME1 Checklist</h1>
-          <span class="header-ed-pill" id="edition-badge">LE1</span>
+          <span class="header-ed" id="edition-badge">LE1</span>
           <span class="save-state" id="save-state" role="status">Saved</span>
         </div>
         <button type="button" class="cutoff-meter-btn" id="cutoff-meter">Before 4th plot world: …</button>
@@ -61,24 +61,24 @@
 
     <nav class="bottom-nav" aria-label="Checklist sections">
       <button type="button" class="nav-button" data-tab="here" aria-current="page">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg>
-        <span>Here</span>
+        <span class="nav-indicator"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg></span>
+        <span class="nav-label">Here</span>
       </button>
       <button type="button" class="nav-button" data-tab="missions">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h11M9 12h11M9 19h11M4 5l1.5 1.5L7.5 4M4 12l1.5 1.5L7.5 11M4 19l1.5 1.5L7.5 18"/></svg>
-        <span>Missions</span>
+        <span class="nav-indicator"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h11M9 12h11M9 19h11M4 5l1.5 1.5L7.5 4M4 12l1.5 1.5L7.5 11M4 19l1.5 1.5L7.5 18"/></svg></span>
+        <span class="nav-label">Missions</span>
       </button>
       <button type="button" class="nav-button" data-tab="galaxy">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(-24 12 12)"/><path d="M19.5 6.5h.01M5 17.5h.01"/></svg>
-        <span>Galaxy</span>
+        <span class="nav-indicator"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(-24 12 12)"/><path d="M19.5 6.5h.01M5 17.5h.01"/></svg></span>
+        <span class="nav-label">Galaxy</span>
       </button>
       <button type="button" class="nav-button" data-tab="collect">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7.5 4.5v9L12 21l-7.5-4.5v-9L12 3z"/><path d="M12 12l7.5-4.5M12 12v9M12 12L4.5 7.5"/></svg>
-        <span>Collect</span>
+        <span class="nav-indicator"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7.5 4.5v9L12 21l-7.5-4.5v-9L12 3z"/><path d="M12 12l7.5-4.5M12 12v9M12 12L4.5 7.5"/></svg></span>
+        <span class="nav-label">Collect</span>
       </button>
       <button type="button" class="nav-button" data-tab="squad">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c0-3.2 2.7-5.5 6-5.5s6 2.3 6 5.5"/><circle cx="17" cy="9" r="2.4"/><path d="M17.2 13.8c2.2.3 3.8 2 3.8 4.4"/></svg>
-        <span id="nav-squad-label">Squad</span>
+        <span class="nav-indicator"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c0-3.2 2.7-5.5 6-5.5s6 2.3 6 5.5"/><circle cx="17" cy="9" r="2.4"/><path d="M17.2 13.8c2.2.3 3.8 2 3.8 4.4"/></svg></span>
+        <span class="nav-label" id="nav-squad-label">Squad</span>
       </button>
     </nav>
   </div>

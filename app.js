@@ -1,4 +1,4 @@
-/* Mass Effect 1 Checklist browser app — zero dependencies, plain JS. */
+/* Mass Effect 1 Checklist browser app — zero dependencies, plain JS, Material Design 3 UI. */
 (function () {
   'use strict';
 
@@ -14,16 +14,6 @@
     main_feros: 'feros',
     main_noveria: 'noveria',
     main_virmire: 'virmire'
-  };
-  const AREA_TO_BODY_ID = {
-    eden_prime: 'utopia_eden_prime',
-    therum: 'knossos_therum',
-    noveria: 'pax_noveria',
-    feros: 'theseus_feros',
-    x57: 'asgard_x57',
-    virmire: 'hoc_virmire',
-    ilos: 'refuge_ilos',
-    pinnacle: 'phoenix_pinnacle'
   };
   const BODY_TO_MISSION_AREA = {
     utopia_eden_prime: 'eden_prime',
@@ -69,6 +59,32 @@
     before_ilos: 'Before Ilos'
   };
 
+  /* Trusted constant inline SVG icons (no external icon fonts or CDNs) */
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const ICONS = {
+    search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+    close: '<path d="M6 6l12 12M18 6 6 18"/>',
+    back: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
+    pin: '<path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/>',
+    openNew: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    warning: '<path d="M12 3.5 2.5 20h19L12 3.5z"/><path d="M12 10v4.5M12 17.5h.01"/>',
+    lockOpen: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/>',
+    clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    squad: '<circle cx="9" cy="8" r="3.2"/><path d="M3 19c0-3.2 2.7-5.5 6-5.5s6 2.3 6 5.5"/><circle cx="17" cy="9" r="2.4"/><path d="M17.2 13.8c2.2.3 3.8 2 3.8 4.4"/>',
+    history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',
+    arrowRight: '<path d="M5 12h14M13 6l6 6-6 6"/>'
+  };
+
+  function icon(name, cls = 'ic') {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('class', cls);
+    svg.innerHTML = ICONS[name];
+    return svg;
+  }
+
   let state = S.createDefaultState();
   let undoStack = [];
   let storageCorrupt = false;
@@ -112,6 +128,7 @@
   const openDetails = new Set();
 
   /* DOM refs */
+  const headerEl = document.querySelector('.header');
   const mainEl = document.getElementById('main');
   const editionBadgeEl = document.getElementById('edition-badge');
   const saveStateEl = document.getElementById('save-state');
@@ -246,13 +263,43 @@
     return node;
   }
 
-  function showToast(msg) {
-    toastEl.textContent = msg;
+  /* Quiet dot-separated metadata helper & restrained indicator chip */
+  function metaLine(segs, cls = 'li-meta', lead = []) {
+    const parts = segs.filter(Boolean).map(s => (typeof s === 'string' ? { text: s } : s));
+    if (!parts.length && !lead.length) return null;
+    return el('span', { class: cls },
+      lead,
+      parts.map(p => el('span', { class: `seg${p.tone ? ` seg-${p.tone}` : ''}` }, p.text))
+    );
+  }
+
+  function indicatorChip({ tone, icon: ic, text }) {
+    return el('span', { class: `ind ind-${tone}` }, ic ? icon(ic, 'ic xs') : null, text);
+  }
+
+  function cap(s) {
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  }
+
+  function showToast(msg, { actionLabel = null, onAction = null } = {}) {
+    const nodes = [el('span', { class: 'toast-msg' }, msg)];
+    if (actionLabel) {
+      nodes.push(el('button', {
+        type: 'button',
+        class: 'toast-action',
+        onclick: () => {
+          toastEl.classList.remove('show');
+          if (typeof onAction === 'function') onAction();
+        }
+      }, actionLabel));
+    }
+    toastEl.replaceChildren(...nodes);
+    toastEl.classList.toggle('has-action', Boolean(actionLabel));
     toastEl.classList.add('show');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => {
       toastEl.classList.remove('show');
-    }, 2400);
+    }, actionLabel ? 5000 : 2400);
   }
 
   function setSaveStatus(text, warning = false) {
@@ -321,12 +368,12 @@
       return true;
     } catch {
       setSaveStatus('Memory only', true);
-      showToast('Browser storage full or blocked — export JSON to save.');
+      showToast('Storage full or blocked — export JSON to save');
       return false;
     }
   }
 
-  function commit(nextState, { pushUndo = true, toast = null, preserveScroll = true } = {}) {
+  function commit(nextState, { pushUndo = true, toast = null, undoable = false, preserveScroll = true } = {}) {
     const normalized = sanitizeLocationForEdition(nextState);
     if (pushUndo) {
       undoStack.push(S.cloneState(state));
@@ -337,7 +384,9 @@
     applyTheme();
     persistState();
     render({ preserveScroll });
-    if (toast) showToast(toast);
+    if (toast) {
+      showToast(toast, undoable && pushUndo ? { actionLabel: 'Undo', onAction: doUndo } : undefined);
+    }
   }
 
   function doUndo() {
@@ -443,15 +492,15 @@
       const sys = SYSTEM_BY_ID.get(m.systemId);
       const linkedBodies = sys.bodies.filter(b => S.isBodyVisible(b, state) && b.assignmentId === m.id);
       if (linkedBodies.length === 1) {
-        return { key: `body:${linkedBodies[0].id}`, label: `Open ${linkedBodies[0].name} →` };
+        return { key: `body:${linkedBodies[0].id}`, label: `Open ${linkedBodies[0].name}` };
       }
-      return { key: `sys:${sys.id}`, label: `Open ${sys.name} →` };
+      return { key: `sys:${sys.id}`, label: `Open ${sys.name}` };
     }
     if (m.area === 'citadel') {
-      return { key: 'hub:citadel', label: 'Open The Citadel →' };
+      return { key: 'hub:citadel', label: 'Open The Citadel' };
     }
     if (m.area === 'normandy') {
-      return { key: 'hub:normandy', label: 'Open Normandy →' };
+      return { key: 'hub:normandy', label: 'Open Normandy' };
     }
     return null;
   }
@@ -504,7 +553,7 @@
     if (sp.plotDoneCount < 4) {
       cutoffMeterBtn.textContent = remLock > 0
         ? `Before 4th plot world: ${remLock} left ›`
-        : `Pre-Lockdown clear ✓ · ${remIlos} before Ilos ›`;
+        : `Pre-Lockdown clear · ${remIlos} before Ilos ›`;
     } else if (!sp.lockdownDone) {
       cutoffMeterBtn.textContent = `Citadel Lockdown: ${remSteal} left ›`;
     } else if (!sp.ilosDone) {
@@ -531,7 +580,7 @@
       return {
         openCount: 0,
         node: el('div', { class: 'callout ok' },
-          el('strong', null, 'Pre-Lockdown clear ✓ '),
+          el('strong', null, 'Pre-Lockdown clear. '),
           'No pre-Lockdown Citadel, Noveria, or Feros assignments remain.'
         )
       };
@@ -550,8 +599,8 @@
     }
 
     const lead = sp.remainingPlotMission
-      ? `Finishing ${AREA_LABEL.get(sp.remainingPlotArea) || sp.remainingPlotMission.title} (your 4th plot world) closes the Citadel permanently!`
-      : 'Finishing your 4th plot world triggers Citadel Lockdown and closes the Citadel permanently!';
+      ? `Finishing ${AREA_LABEL.get(sp.remainingPlotArea) || sp.remainingPlotMission.title} (your 4th plot world) closes the Citadel permanently.`
+      : 'Finishing your 4th plot world triggers Citadel Lockdown and closes the Citadel permanently.';
     const segments = [];
     if (openParts.length) segments.push(`Still open: ${openParts.join(', ')}.`);
     if (missedParts.length) segments.push(`${missedParts.join(', ')}.`);
@@ -559,14 +608,67 @@
     return {
       openCount: remLock + (doneSet.has('main_noveria') ? 0 : remNov) + (doneSet.has('main_feros') ? 0 : remFer),
       node: el('div', { class: 'callout danger' },
-        el('strong', null, '4th Plot World Cutoff: '),
+        el('strong', null, '4th plot world cutoff: '),
         `${lead} ${segments.join(' ')}`
       )
     };
   }
 
-  /* === Location Picker Bar (sticky in Here tab) === */
+  /* === Location Search-Bar Pill (sticky in Here tab) === */
   function buildLocationSticky() {
+    const searchExpanded = hereSearchOpen || Boolean(hereSearch.trim());
+
+    if (searchExpanded) {
+      const clearBtn = el('button', {
+        type: 'button',
+        class: 'icon-button',
+        id: 'here-search-clear',
+        hidden: !hereSearch,
+        'aria-label': 'Clear search',
+        onclick: () => {
+          hereSearch = '';
+          const inp = document.getElementById('here-search');
+          if (inp) {
+            inp.value = '';
+            inp.focus();
+          }
+          clearBtn.hidden = true;
+          renderHereContentOnly(S.computeProgress(state, D));
+        }
+      }, icon('close'));
+
+      return el('div', { class: 'location-sticky' },
+        el('search', null,
+          el('div', { class: 'location-bar search-mode' },
+            el('button', {
+              type: 'button',
+              class: 'icon-button',
+              'aria-label': 'Close search',
+              onclick: () => {
+                hereSearch = '';
+                hereSearchOpen = false;
+                render({ preserveScroll: true });
+              }
+            }, icon('back')),
+            el('input', {
+              type: 'search',
+              class: 'search-input',
+              id: 'here-search',
+              value: hereSearch,
+              placeholder: 'Search missions, planets, Keepers',
+              'aria-label': 'Global search',
+              oninput: e => {
+                hereSearch = e.target.value;
+                clearBtn.hidden = !hereSearch;
+                renderHereContentOnly(S.computeProgress(state, D));
+              }
+            }),
+            clearBtn
+          )
+        )
+      );
+    }
+
     const hubOptions = [
       { value: 'hub:citadel', label: 'The Citadel' },
       { value: 'hub:normandy', label: 'SSV Normandy / Squad' },
@@ -607,7 +709,7 @@
 
     const selectEl = el('select', {
       id: 'location-select',
-      class: 'location-select',
+      class: `location-select${state.currentLocation === '' ? ' is-empty' : ''}`,
       'aria-label': 'Current location',
       onchange: e => selectLocation(e.target.value)
     },
@@ -623,68 +725,31 @@
       )
     );
 
-    const searchExpanded = hereSearchOpen || Boolean(hereSearch.trim());
-    const searchRow = searchExpanded
-      ? el('search', null,
-        el('div', { class: 'search-row', style: 'margin-top:6px;' },
-          el('input', {
-            type: 'search',
-            class: 'search-input',
-            id: 'here-search',
-            value: hereSearch,
-            placeholder: 'Search missions, planets, Keepers…',
-            'aria-label': 'Global search',
-            oninput: e => {
-              hereSearch = e.target.value;
-              renderHereContentOnly(S.computeProgress(state, D));
-            }
-          }),
-          hereSearch
-            ? el('button', {
-              type: 'button',
-              class: 'clear-search',
-              onclick: () => {
-                hereSearch = '';
-                render({ preserveScroll: false });
-                document.getElementById('here-search')?.focus();
-              }
-            }, 'Clear')
-            : null
-        )
-      )
-      : null;
-
     return el('div', { class: 'location-sticky' },
       el('div', { class: 'location-bar' },
+        icon('pin'),
         el('label', { class: 'visually-hidden', for: 'location-select' }, 'Current location'),
-        selectEl,
+        el('span', { class: 'select-wrap' }, selectEl),
+        el('button', {
+          type: 'button',
+          class: 'icon-button',
+          'aria-label': 'Search everything',
+          'aria-pressed': 'false',
+          onclick: () => {
+            hereSearchOpen = true;
+            render({ preserveScroll: true });
+            document.getElementById('here-search')?.focus();
+          }
+        }, icon('search')),
         state.currentLocation
           ? el('button', {
             type: 'button',
-            class: 'clear-search',
+            class: 'icon-button',
+            'aria-label': 'Clear location (show overview)',
             onclick: () => selectLocation('')
-          }, '✕ All')
-          : null,
-        el('button', {
-          type: 'button',
-          class: 'search-toggle-btn',
-          'aria-label': searchExpanded ? 'Hide search' : 'Search everything',
-          'aria-pressed': searchExpanded ? 'true' : 'false',
-          onclick: () => {
-            if (searchExpanded && hereSearch.trim()) {
-              hereSearch = '';
-              hereSearchOpen = false;
-            } else {
-              hereSearchOpen = !hereSearchOpen;
-            }
-            render({ preserveScroll: true });
-            if (hereSearchOpen) document.getElementById('here-search')?.focus();
-          }
-        },
-          el('span', { 'aria-hidden': 'true' }, '🔍')
-        )
-      ),
-      searchRow
+          }, icon('close'))
+          : null
+      )
     );
   }
 
@@ -693,8 +758,8 @@
       .filter(k => k !== state.currentLocation && isLocationValidForEdition(k, state))
       .slice(0, 3);
     if (!validRecents.length) return null;
-    return el('div', { class: 'recent-chips', role: 'group', 'aria-label': 'Recent locations' },
-      el('span', { class: 'recent-label' }, 'Recent:'),
+    return el('div', { class: 'chip-row', role: 'group', 'aria-label': 'Recent locations' },
+      icon('history', 'ic sm chip-row-ic'),
       validRecents.map(key =>
         el('button', {
           type: 'button',
@@ -716,6 +781,12 @@
     const rows = items.map(it => {
       const checked = itemDoneSet.has(it.id);
       const cbId = `mi-${card ? 'c' : 'g'}-${it.id}`;
+      const labelNode = it.isSite
+        ? el('span', { class: 'mako-label' },
+          'Mission site',
+          el('span', { class: 'li-support' }, it.label.replace(/^Mission site · /, ''))
+        )
+        : el('span', { class: 'mako-label' }, it.label);
       return el('label', { class: `mako-item${checked ? ' done' : ''}${it.isSite ? ' is-site' : ''}`, for: cbId },
         el('input', {
           id: cbId,
@@ -723,35 +794,46 @@
           checked,
           onchange: e => commit(S.setBodyItemDone(state, body.id, it.id, e.target.checked, D))
         }),
-        el('span', { class: 'mako-label' }, it.label)
+        labelNode
       );
     });
 
     const head = showHeader
       ? el('div', { class: 'mako-head' },
-        el('div', { class: 'mako-head-title' },
-          el('strong', null, `Mako Surface · ${body.name}`),
-          el('span', null, allDone ? `All ${bp.total}/${bp.total} done ✓` : `${bp.done}/${bp.total} collected & cleared`)
-        ),
+        el('strong', { class: 'mako-head-title' }, 'Mako surface'),
+        el('span', { class: `count${allDone ? ' complete' : ''}` }, `${bp.done}/${bp.total}`),
         el('button', {
           type: 'button',
           class: 'mako-bulk-btn',
-          onclick: () => commit(S.setBodyDone(state, body.id, !allDone, D))
-        }, allDone ? 'Uncheck all' : 'Mark all')
+          onclick: () => commit(
+            S.setBodyDone(state, body.id, !allDone, D),
+            {
+              toast: allDone ? `${body.name} surface cleared` : `${body.name} surface marked complete`,
+              undoable: true
+            }
+          )
+        }, allDone ? 'Clear all' : 'Mark all')
       )
+      : null;
+
+    const progressBar = showHeader
+      ? el('progress', {
+        class: `li-progress${allDone ? ' met' : ''}`,
+        value: bp.done,
+        max: bp.total,
+        'aria-label': `Mako surface progress for ${body.name}`
+      })
       : null;
 
     const extraNotes = [];
     if (showNote && card) {
-      extraNotes.push(el('div', { class: 'small muted' }, 'Generic salvage crates/debris not tracked.'));
+      extraNotes.push(el('div', null, 'Generic salvage crates & debris aren\'t tracked.'));
       if (body.notes) extraNotes.push(el('div', null, el('strong', null, 'Note: '), body.notes));
-      if (body.wikiUrl) {
-        extraNotes.push(el('a', { class: 'wiki-link', href: body.wikiUrl, target: '_blank', rel: 'noopener noreferrer' }, 'Mass Effect Wiki ↗'));
-      }
     }
 
     return el('div', { class: card ? 'mako-card' : 'mako-inline' },
       head,
+      progressBar,
       el('div', { class: 'mako-list' }, rows),
       extraNotes.length ? el('div', { class: 'location-note-box' }, extraNotes) : null
     );
@@ -768,7 +850,7 @@
       districts.get(k.district).push(k);
     }
     if (!districts.size) {
-      return [el('div', { class: 'empty', style: 'border:0;' }, 'No Keepers match this filter.')];
+      return [el('p', { class: 'empty-inline muted' }, 'No Keepers match this filter.')];
     }
     const keeperBody = [];
     for (const [district, list] of districts.entries()) {
@@ -789,7 +871,7 @@
                 }),
                 el('span', { class: 'item-content' },
                   el('span', { class: 'item-title' }, k.label),
-                  k.note ? el('span', { class: 'item-alt' }, k.note) : null
+                  k.note ? el('span', { class: 'li-support' }, k.note) : null
                 )
               )
             )
@@ -824,8 +906,8 @@
       sections.push(
         el('div', { class: 'card card-flush' },
           el('div', { class: 'location-section-head' },
-            el('h3', null, `Missions (${matchedMissions.length})`),
-            el('span', { class: 'count-badge' }, `${matchedMissions.filter(m => doneSet.has(m.id)).length}/${matchedMissions.length}`)
+            el('h3', null, 'Missions'),
+            el('span', { class: 'count' }, `${matchedMissions.filter(m => doneSet.has(m.id)).length}/${matchedMissions.length}`)
           ),
           matchedMissions.slice(0, 40).map(m => buildMissionRow(m, doneSet, acqSet, { focusCompact: true }))
         )
@@ -845,7 +927,8 @@
       sections.push(
         el('div', { class: 'card card-flush' },
           el('div', { class: 'location-section-head' },
-            el('h3', null, `Planets & Bodies (${matchedBodies.length})`)
+            el('h3', null, 'Planets & bodies'),
+            el('span', { class: 'count' }, `${matchedBodies.length}`)
           ),
           matchedBodies.slice(0, 40).map(({ b, sys }) => buildBodyRow(b, sys, bodyDoneSet, progress, true, { focusOnTap: true }))
         )
@@ -857,12 +940,12 @@
       sections.push(
         el('div', { class: 'card card-flush' },
           el('div', { class: 'location-section-head' },
-            el('h3', null, `Citadel Keepers (${matchedKeepers.length})`),
+            el('h3', null, 'Citadel Keepers'),
             el('button', {
               type: 'button',
-              class: 'mini-chip',
+              class: 'btn text',
               onclick: () => selectLocation('hub:citadel')
-            }, 'Citadel →')
+            }, 'Citadel', icon('arrowRight', 'ic sm'))
           ),
           buildKeepersBody('all', q)
         )
@@ -875,7 +958,7 @@
     return sections;
   }
 
-  /* === Here Landing (when no location picked) === */
+  /* === Here Landing (borderless heading + Story pick first spanning 2 cols) === */
   function buildHereLanding(progress) {
     const doneSet = new Set(state.missionsDone);
     const bodyDoneSet = new Set(state.bodiesDone);
@@ -887,7 +970,24 @@
       ? (progress.cutoffRemaining.before_lockdown || 0)
       : (!sp.lockdownDone ? (progress.cutoffRemaining.before_steal_normandy || 0) : 0);
 
-    const picks = [
+    const picks = [];
+    if (nextStory) {
+      picks.push(
+        el('button', {
+          type: 'button',
+          class: 'quick-pick-btn primary-pick',
+          onclick: () => selectLocation(`body:${nextStory.bodyId}`)
+        },
+          el('span', { class: 'qp-copy' },
+            el('span', { class: 'qp-title' }, `Story: ${nextStory.label}`),
+            el('span', { class: 'qp-meta' }, 'Next unfinished main world')
+          ),
+          icon('arrowRight', 'ic sm')
+        )
+      );
+    }
+
+    picks.push(
       el('button', {
         type: 'button',
         class: 'quick-pick-btn',
@@ -901,23 +1001,10 @@
         class: 'quick-pick-btn',
         onclick: () => selectLocation('hub:normandy')
       },
-        el('span', { class: 'qp-title' }, 'SSV Normandy / Squad'),
-        el('span', { class: 'qp-meta' }, !doneSet.has('sq_wrex') && !doneSet.has('main_virmire') ? 'Wrex armor before Virmire' : 'Check crew & squad quests')
+        el('span', { class: 'qp-title' }, 'SSV Normandy'),
+        el('span', { class: 'qp-meta' }, !doneSet.has('sq_wrex') && !doneSet.has('main_virmire') ? 'Wrex armor before Virmire' : 'Crew & squad quests')
       )
-    ];
-
-    if (nextStory) {
-      picks.push(
-        el('button', {
-          type: 'button',
-          class: 'quick-pick-btn primary-pick',
-          onclick: () => selectLocation(`body:${nextStory.bodyId}`)
-        },
-          el('span', { class: 'qp-title' }, `Story: ${nextStory.label} →`),
-          el('span', { class: 'qp-meta' }, 'Next unfinished main world')
-        )
-      );
-    }
+    );
 
     if (nextRouteSys) {
       const visBodies = nextRouteSys.bodies.filter(b => S.isBodyVisible(b, state));
@@ -928,18 +1015,18 @@
           class: 'quick-pick-btn',
           onclick: () => selectLocation(`sys:${nextRouteSys.id}`)
         },
-          el('span', { class: 'qp-title' }, `Next on route: ${formatRoute(nextRouteSys)} ${nextRouteSys.name.replace(' System', '')} →`),
-          el('span', { class: 'qp-meta' }, `${bDone}/${visBodies.length} bodies · ${shortClusterName(nextRouteSys.cluster)}`)
+          el('span', { class: 'qp-title' }, `${formatRoute(nextRouteSys)} ${nextRouteSys.name.replace(' System', '')}`),
+          el('span', { class: 'qp-meta' }, `Next on route · ${bDone}/${visBodies.length} bodies`)
         )
       );
     }
 
     return [
-      el('div', { class: 'card' },
-        el('div', { class: 'card-title' }, 'Where are you right now?'),
-        el('p', { class: 'small muted' }, 'Pick a hub, story world, Mako planet, or system above to answer: (1) what to do here, (2) what locks when you leave, and (3) whether this planet is 100% cleared.'),
-        el('div', { class: 'quick-picks' }, picks)
+      el('div', { class: 'landing-head' },
+        el('h2', { class: 'landing-title' }, 'Where are you?'),
+        el('p', { class: 'landing-sub' }, 'Pick a place to see what to do, what locks when you leave, and what\'s left on the surface.')
       ),
+      el('div', { class: 'quick-picks' }, picks),
       sp.plotDoneCount === 3 ? buildFourthPlotCallout(progress, sp, doneSet).node : null
     ].filter(Boolean);
   }
@@ -961,7 +1048,7 @@
           open: openGroups.has(key),
           dataset: { groupKey: key }
         },
-          el('summary', null, `Completed / picked up (${resolved.length})`),
+          el('summary', null, `Completed & picked up (${resolved.length})`),
           el('div', { class: 'done-collapse-body' },
             resolved.map(m => buildMissionRow(m, doneSet, acqSet, opts))
           )
@@ -971,7 +1058,7 @@
     return out;
   }
 
-  /* === Focused Location View (3 player questions) === */
+  /* === Focused Location View (borderless header + tonal sections) === */
   function buildLocationFocusNodes(progress) {
     const loc = state.currentLocation;
     const doneSet = new Set(state.missionsDone);
@@ -982,7 +1069,8 @@
     const bannerMeta = {
       title: '',
       crumb: '',
-      badges: [],
+      status: null,
+      meta: [],
       squadTipText: null,
       wikiUrl: null
     };
@@ -1021,48 +1109,47 @@
 
       if (inLockdown) {
         const remSteal = progress.cutoffRemaining.before_steal_normandy || 0;
-        bannerMeta.badges.push(el('span', { class: `badge ${remSteal > 0 ? 'missable' : 'done'}` },
-          remSteal > 0 ? `⚠ ${remSteal} Lockdown left` : '✓ Lockdown clear'
-        ));
+        bannerMeta.status = remSteal > 0
+          ? { tone: 'error', icon: 'warning', text: `${remSteal} left before stealing the Normandy` }
+          : { tone: 'success', icon: 'check', text: 'Lockdown clear' };
         leaveOpenCount = remSteal;
       } else {
         const remLock = progress.cutoffRemaining.before_lockdown || 0;
-        bannerMeta.badges.push(el('span', { class: `badge ${remLock > 0 ? 'missable' : 'done'}` },
-          remLock > 0 ? `⚠ ${remLock} pre-Lockdown` : '✓ Pre-Lockdown clear'
-        ));
-        bannerMeta.badges.push(el('span', { class: `badge ${kp.quotaMet ? 'done' : 'collect'}` },
-          `Keepers ${kp.done}/${kp.needed}`
-        ));
+        bannerMeta.status = remLock > 0
+          ? { tone: 'error', icon: 'warning', text: `${remLock} lock at your 4th plot world` }
+          : { tone: 'success', icon: 'check', text: 'Pre-Lockdown clear' };
+        bannerMeta.meta.push({ text: `Keepers ${kp.done}/${kp.needed}`, tone: kp.quotaMet ? 'success' : null });
         leaveOpenCount = remLock;
         if (state.showSquadTips && !sp.exposeSarenDone) {
           const sarenTip = MISSION_BY_ID.get('main_expose_saren')?.squadTip;
           if (sarenTip?.squad?.length) {
-            bannerMeta.squadTipText = `Bring: ${sarenTip.squad.map(id => SQUAD_NAME.get(id) || id).join(' + ')} (Expose Saren)`;
+            bannerMeta.squadTipText = `Bring ${sarenTip.squad.map(id => SQUAD_NAME.get(id) || id).join(' + ')} for Expose Saren`;
           }
         }
       }
 
-      /* Background nudge (P0-6) */
+      /* Borderless background nudge chips (P0-6) */
       if (state.background === 'all') {
         extraSections.push(
-          el('div', { class: 'nudge-bar' },
-            el('span', { class: 'nudge-label' }, 'Your background?'),
-            el('div', { class: 'nudge-btns' },
-              ['colonist', 'spacer', 'earthborn'].map(bg =>
-                el('button', {
-                  type: 'button',
-                  class: 'mini-chip',
-                  onclick: () => commit({ ...state, background: bg }, { toast: `Filtered to ${bg.charAt(0).toUpperCase() + bg.slice(1)} background` })
-                }, bg.charAt(0).toUpperCase() + bg.slice(1))
-              )
+          el('div', { class: 'chip-row', role: 'group', 'aria-label': 'Shepard background' },
+            el('span', { class: 'chip-row-label' }, 'Your background:'),
+            ['colonist', 'spacer', 'earthborn'].map(bg =>
+              el('button', {
+                type: 'button',
+                class: 'mini-chip',
+                onclick: () => commit(
+                  { ...state, background: bg },
+                  { toast: `Filtered to ${cap(bg)} background`, undoable: true }
+                )
+              }, cap(bg))
             )
           )
         );
       }
 
-      /* District filter chips (P1-5) */
+      /* District filter chips */
       extraSections.push(
-        el('div', { class: 'district-chips', role: 'group', 'aria-label': 'Filter Citadel by district' },
+        el('div', { class: 'chip-row', role: 'group', 'aria-label': 'Filter Citadel by district' },
           DISTRICT_CHIPS.map(ch =>
             el('button', {
               type: 'button',
@@ -1096,11 +1183,12 @@
         : doneSet.has(m.id);
 
       if (inLockdown) {
+        const lockAllDone = lockdownOnly.every(citIsResolved);
         extraSections.push(
           el('div', { class: 'card card-flush' },
             el('div', { class: 'location-section-head' },
-              el('h3', null, 'Citadel Lockdown (Do Before Stealing Normandy)'),
-              el('span', { class: `count-badge${lockdownOnly.every(citIsResolved) ? ' complete' : ''}` },
+              el('h3', null, 'Citadel Lockdown — do before stealing the Normandy'),
+              el('span', { class: `count${lockAllDone ? ' complete' : ''}` },
                 `${lockdownOnly.filter(citIsResolved).length}/${lockdownOnly.length}`)
             ),
             el('div', { class: 'callout danger' },
@@ -1121,8 +1209,8 @@
               dataset: { groupKey: 'loc:cit_missed' }
             },
               el('summary', null,
-                el('span', { class: 'summary-title' }, `Locked out after 4th plot world (missed: ${missedPre.length})`),
-                el('span', { class: 'count-badge' }, `${missedPre.length}`)
+                el('span', { class: 'summary-title' }, 'Locked out after 4th plot world'),
+                el('span', { class: 'count' }, `${missedPre.length}`)
               ),
               el('div', { class: 'group-body' },
                 missedPre.map(m => buildMissionRow(m, doneSet, acqSet, { hideAreaBadge: true, focusCompact: true }))
@@ -1137,15 +1225,15 @@
           extraSections.push(
             el('div', { class: 'card card-flush' },
               el('div', { class: 'location-section-head' },
-                el('h3', null, citadelDistrict === 'all' ? 'Available Now' : `Available · ${citadelDistrict}`),
-                el('span', { class: `count-badge${availableOpenCount === 0 ? ' complete' : ''}` },
-                  availableOpenCount === 0 ? 'Clear ✓' : `${availableOpenCount} open`)
+                el('h3', null, citadelDistrict === 'all' ? 'Available now' : `Available · ${citadelDistrict}`),
+                el('span', { class: `count${availableOpenCount === 0 ? ' complete' : ''}` },
+                  availableOpenCount === 0 ? 'Clear' : `${availableOpenCount} open`)
               ),
               availableNow.length
                 ? buildFocusMissionList(availableNow, doneSet, acqSet, citIsResolved, {
                   hideAreaBadge: true, focusCompact: true, hideMissableBadge: false, showDeadlineChip: true, collapseKey: `cit_now_${citadelDistrict}`
                 })
-                : el('div', { class: 'callout ok', style: 'border-bottom:0;' }, 'No missions available in this district right now.')
+                : el('p', { class: 'empty-inline muted' }, 'No missions available in this district right now.')
             )
           );
         }
@@ -1159,8 +1247,8 @@
               dataset: { groupKey: 'loc:cit_spectre' }
             },
               el('summary', null,
-                el('span', { class: 'summary-title' }, `After Becoming a Spectre`),
-                el('span', { class: `count-badge${openLater === 0 ? ' complete' : ''}` }, `${openLater} left`)
+                el('span', { class: 'summary-title' }, 'After becoming a Spectre'),
+                el('span', { class: `count${openLater === 0 ? ' complete' : ''}` }, `${openLater} left`)
               ),
               el('div', { class: 'group-body' },
                 buildFocusMissionList(afterSpectre, doneSet, acqSet, citIsResolved, {
@@ -1181,7 +1269,7 @@
             },
               el('summary', null,
                 el('span', { class: 'summary-title' }, 'During Lockdown (later)'),
-                el('span', { class: `count-badge${lockOpen === 0 ? ' complete' : ''}` }, `${lockOpen} left`)
+                el('span', { class: `count${lockOpen === 0 ? ' complete' : ''}` }, `${lockOpen} left`)
               ),
               el('div', { class: 'group-body' },
                 buildFocusMissionList(lockdownOnly, doneSet, acqSet, citIsResolved, {
@@ -1193,7 +1281,7 @@
         }
       }
 
-      /* Keepers card (filtered by district chip too) */
+      /* Keepers card with flush expander */
       const distKeepers = citadelDistrict === 'all' ? D.KEEPERS : D.KEEPERS.filter(k => k.district === citadelDistrict);
       if (distKeepers.length > 0) {
         const kDoneSet = new Set(state.keepersDone);
@@ -1202,13 +1290,16 @@
           el('div', { class: 'card' },
             el('div', { class: 'card-head' },
               el('div', { class: 'card-title' }, citadelDistrict === 'all' ? 'Scan the Keepers' : `Keepers · ${citadelDistrict}`),
-              el('span', { class: `count-badge${kp.quotaMet ? ' complete' : ''}` },
+              el('span', { class: `count${kp.quotaMet ? ' complete' : ''}` },
                 citadelDistrict === 'all' ? (kp.quotaMet ? 'Quota met' : `${kp.done}/${kp.needed}`) : `${distDone}/${distKeepers.length}`)
             ),
             el('div', { class: 'progress-row' },
               el('div', { class: 'progress-meta' },
-                el('span', { class: 'muted' }, keepersRem > 0 ? `${keepersRem} more needed (${state.edition === 'legendary' ? 'LE1: 20/21' : "ME1 '07: 21/21"})` : 'Quota met ✓'),
-                el('strong', null, `${kp.done}/${kp.needed}`)
+                el('span', { class: 'muted' }, keepersRem > 0 ? `${keepersRem} more needed · ${state.edition === 'legendary' ? 'LE1 needs 20/21' : "ME1 '07 needs 21/21"}` : 'Quota met'),
+                el('span', null,
+                  el('strong', null, `${kp.done} / ${kp.needed}`),
+                  el('span', { class: 'small muted' }, ` of ${kp.total}`)
+                )
               ),
               el('progress', {
                 class: kp.quotaMet ? 'met' : '',
@@ -1222,7 +1313,7 @@
               open: citadelDistrict !== 'all' || openGroups.has('loc:keepers'),
               dataset: { groupKey: 'loc:keepers' }
             },
-              el('summary', null, el('span', { class: 'summary-title' }, citadelDistrict === 'all' ? 'All 21 Keeper locations by district' : `${distKeepers.length} Keepers in ${citadelDistrict}`)),
+              el('summary', null, el('span', { class: 'summary-title' }, citadelDistrict === 'all' ? 'Show all 21 locations' : `Show ${distKeepers.length} Keepers in ${citadelDistrict}`)),
               el('div', { class: 'group-body' }, buildKeepersBody(citadelDistrict))
             )
           )
@@ -1238,15 +1329,16 @@
 
       if (wrexPending) {
         leaveOpenCount += 1;
-        bannerMeta.badges.push(el('span', { class: 'badge missable' }, '⚠ Wrex armor before Virmire'));
+        bannerMeta.status = { tone: 'error', icon: 'warning', text: 'Wrex armor before Virmire' };
+        bannerMeta.meta.push(`${normDone}/${normandyMissions.length} squad missions`);
         dontMissNotes.push(el('div', { class: 'callout' },
           el('strong', null, 'Wrex before Virmire: '),
           'Finish Wrex: Family Armor before Virmire to bypass the 8 Charm/Intimidate check.'
         ));
+      } else if (normDone === normandyMissions.length) {
+        bannerMeta.status = { tone: 'success', icon: 'check', text: 'Squad missions clear' };
       } else {
-        bannerMeta.badges.push(el('span', { class: `badge ${normDone === normandyMissions.length ? 'done' : 'collect'}` },
-          normDone === normandyMissions.length ? '✓ Squad missions clear' : `${normDone}/${normandyMissions.length} squad missions`
-        ));
+        bannerMeta.meta.push(`${normDone}/${normandyMissions.length} squad missions`);
       }
 
       if (sp.plotDoneCount === 3) {
@@ -1257,7 +1349,7 @@
         const remIlos = progress.cutoffRemaining.before_ilos || 0;
         if (remIlos > 0) {
           dontMissNotes.push(el('div', { class: 'callout danger' },
-            el('strong', null, 'Before Launching for Ilos: '),
+            el('strong', null, 'Before launching for Ilos: '),
             `${remIlos} UNC / Galaxy assignment(s) still open. You can still free-roam after Lockdown until you set course for Ilos.`
           ));
           leaveOpenCount += remIlos;
@@ -1267,7 +1359,7 @@
       for (const m of normandyMissions) whileHereMissions.push(m);
       extraSections.push(
         el('div', { class: 'card' },
-          el('div', { class: 'card-title' }, 'Crew Check-Ins'),
+          el('div', { class: 'card-title' }, 'Crew check-ins'),
           el('p', { class: 'small muted' }, 'Talk to Ashley, Kaidan, Garrus, Wrex, Tali, and Liara after every major story world (Therum, Feros, Noveria, Virmire) to unlock dialogue and squad assignments.')
         )
       );
@@ -1287,16 +1379,12 @@
       bannerMeta.crumb = `${sys.cluster} › ${sys.name} · ${formatRoute(sys)}`;
       bannerMeta.wikiUrl = body.wikiUrl || null;
 
-      /* Compact banner badges — drop redundant "Plot World" and sys.unlock */
-      if (body.bearing) bannerMeta.badges.push(el('span', { class: 'badge' }, body.bearing));
-      if (body.hazard) bannerMeta.badges.push(el('span', { class: 'badge hazard' }, body.hazard));
-
-      /* Inline squad tip for hub or planet assignment (P1-8) */
+      /* Inline squad tip without colon */
       if (state.showSquadTips) {
         const tipMissionId = hubArea ? HUB_MAIN_MISSION_ID[hubArea] : body.assignmentId;
         const tipMission = tipMissionId ? MISSION_BY_ID.get(tipMissionId) : null;
         if (tipMission?.squadTip?.squad?.length) {
-          bannerMeta.squadTipText = `Bring: ${tipMission.squadTip.squad.map(id => SQUAD_NAME.get(id) || id).join(' + ')}`;
+          bannerMeta.squadTipText = `Bring ${tipMission.squadTip.squad.map(id => SQUAD_NAME.get(id) || id).join(' + ')}`;
         }
       }
 
@@ -1330,7 +1418,7 @@
           const remIlos = progress.cutoffRemaining.before_ilos || 0;
           if (remIlos > 0) {
             dontMissNotes.push(el('div', { class: 'callout danger' },
-              el('strong', null, 'Galaxy Point of No Return: '),
+              el('strong', null, 'Galaxy point of no return: '),
               `${remIlos} UNC / Galaxy assignment(s) still open before launching to Ilos.`
             ));
             leaveOpenCount += remIlos;
@@ -1340,7 +1428,6 @@
         if (body.assignmentId && MISSION_BY_ID.has(body.assignmentId)) {
           const m = MISSION_BY_ID.get(body.assignmentId);
           if (S.isMissionVisible(m, state)) {
-            /* UNC planets never lock on departure (P0-1) */
             whileHereMissions.push(m);
           }
         }
@@ -1362,7 +1449,7 @@
         }
       }
 
-      /* Surface Mako card (now includes ::site:1 for every land body with assignmentId) */
+      /* Surface Mako card or simple completion checkbox */
       const mako = buildMakoChecklist(body, progress, { card: true, showHeader: true });
       if (mako) {
         makoCards.push(mako);
@@ -1371,48 +1458,59 @@
         const cbId = `loc-body-cb-${body.id}`;
         makoCards.push(
           el('div', { class: 'card' },
-            el('label', { class: 'checkbox-line', for: cbId },
+            el('label', { class: 'row-check-label', for: cbId },
               el('input', {
                 id: cbId,
                 type: 'checkbox',
                 checked: isDone,
                 onchange: e => commit(S.setBodyDone(state, body.id, e.target.checked, D))
               }),
-              `Mark ${body.name} ${body.bodyType === 'survey' ? 'surveyed' : 'completed'}`
-            ),
-            body.notes ? el('p', { class: 'small muted' }, body.notes) : null
+              el('span', { class: 'item-content' },
+                el('span', { class: 'item-title' }, `Mark ${body.name} ${body.bodyType === 'survey' ? 'surveyed' : 'completed'}`),
+                body.notes ? el('span', { class: 'li-support' }, body.notes) : null
+              )
+            )
           )
         );
       }
 
-      /* Honest Q1/Q2/Q3 Banner Chips (P0-2) */
+      /* Single status line (Q2) + quiet dot-separated meta line */
       const bp = progress.bodyItemProgress[body.id] || null;
       const siblings = sys.bodies.filter(sb => sb.id !== body.id && S.isBodyVisible(sb, state));
       const sibDone = siblings.filter(sb => bodyDoneSet.has(sb.id)).length;
       const surfaceAllDone = bp ? bp.done >= bp.total : (body.bodyType === 'mission' || bodyDoneSet.has(body.id));
 
-      if (bp && surfaceAllDone && leaveOpenCount === 0) {
-        bannerMeta.badges.unshift(el('span', { class: 'badge done' }, '✓ Planet 100%'));
-      } else {
-        if (leaveOpenCount > 0) {
-          bannerMeta.badges.unshift(el('span', { class: 'badge missable' }, `⚠ ${leaveOpenCount} before leaving`));
-        } else if (isOneWay) {
-          bannerMeta.badges.unshift(el('span', { class: 'badge done' }, '✓ Clear to leave'));
-        }
-        if (bp) {
-          bannerMeta.badges.push(el('span', { class: `badge ${surfaceAllDone ? 'done' : 'collect'}` }, `Surface ${bp.done}/${bp.total}`));
-        }
+      if (isUncPlanet) {
+        bannerMeta.status = (bp && surfaceAllDone)
+          ? { tone: 'success', icon: 'check', text: 'Planet 100% · nothing locks here' }
+          : { tone: 'neutral', icon: 'lockOpen', text: 'Nothing locks when you leave · revisit before Ilos' };
+      } else if (leaveOpenCount > 0) {
+        bannerMeta.status = {
+          tone: 'error',
+          icon: 'warning',
+          text: leaveOpenCount === 1 ? '1 thing locks when you leave' : `${leaveOpenCount} things lock when you leave`
+        };
+      } else if (bp && surfaceAllDone && leaveOpenCount === 0) {
+        bannerMeta.status = { tone: 'success', icon: 'check', text: 'Planet 100% complete' };
+      } else if (isOneWay) {
+        bannerMeta.status = { tone: 'success', icon: 'check', text: 'Clear to leave — nothing missable left' };
+      }
+
+      if (bp && !(surfaceAllDone && leaveOpenCount === 0)) {
+        bannerMeta.meta.push({ text: `Surface ${bp.done}/${bp.total}`, tone: surfaceAllDone ? 'success' : null });
       }
       if (siblings.length) {
-        bannerMeta.badges.push(el('span', { class: `badge ${sibDone === siblings.length ? 'done' : ''}` }, `Orbit ${sibDone}/${siblings.length}`));
+        bannerMeta.meta.push({ text: `Orbit ${sibDone}/${siblings.length}`, tone: sibDone === siblings.length ? 'success' : null });
       }
+      if (body.bearing) bannerMeta.meta.push(body.bearing);
+      if (body.hazard) bannerMeta.meta.push({ text: body.hazard, tone: 'tertiary' });
 
       if (siblings.length) {
         extraSections.push(
           el('div', { class: 'card card-flush' },
             el('div', { class: 'location-section-head' },
-              el('h3', null, `Also in ${sys.name} (Orbit)`),
-              el('span', { class: `count-badge${sibDone === siblings.length ? ' complete' : ''}` }, `${sibDone}/${siblings.length}`)
+              el('h3', null, `Also in ${sys.name}`),
+              el('span', { class: `count${sibDone === siblings.length ? ' complete' : ''}` }, `${sibDone}/${siblings.length}`)
             ),
             siblings.map(sb => buildBodyRow(sb, sys, bodyDoneSet, progress, false, { focusOnTap: true }))
           )
@@ -1431,9 +1529,8 @@
 
       const visibleBodies = sys.bodies.filter(b => S.isBodyVisible(b, state));
       const sysBodiesDone = visibleBodies.filter(b => bodyDoneSet.has(b.id)).length;
-      bannerMeta.badges.push(el('span', { class: `badge${sysBodiesDone === visibleBodies.length ? ' done' : ''}` }, `${sysBodiesDone}/${visibleBodies.length} bodies`));
+      bannerMeta.meta.push({ text: `${sysBodiesDone}/${visibleBodies.length} bodies`, tone: sysBodiesDone === visibleBodies.length ? 'success' : null });
 
-      /* Include BOTH m.systemId === sys.id AND each visible body's assignmentId (P0-8) */
       const sysMissionSeen = new Set();
       for (const m of D.MISSIONS) {
         if (!S.isMissionVisible(m, state)) continue;
@@ -1458,47 +1555,58 @@
             type: 'button',
             class: 'btn primary full',
             onclick: () => selectLocation('hub:citadel')
-          }, 'Open Full Citadel Checklist (Keepers & Missables) →')
+          }, 'Open full Citadel checklist', icon('arrowRight', 'ic sm'))
         );
       }
 
-      /* Single collapsed inline Mako list inside Bodies in System (P2 dedupe) */
       extraSections.push(
         el('div', { class: 'card card-flush' },
           el('div', { class: 'location-section-head' },
             el('h3', null, `Bodies in ${sys.name}`),
-            el('span', { class: `count-badge${sysBodiesDone === visibleBodies.length ? ' complete' : ''}` }, `${sysBodiesDone}/${visibleBodies.length}`)
+            el('span', { class: `count${sysBodiesDone === visibleBodies.length ? ' complete' : ''}` }, `${sysBodiesDone}/${visibleBodies.length}`)
           ),
           visibleBodies.map(b => buildBodyRow(b, sys, bodyDoneSet, progress, false, { focusOnTap: b.bodyType === 'land' || b.bodyType === 'mission' }))
         )
       );
     }
 
-    const bannerCard = el('div', { class: 'location-banner' },
-      el('div', { class: 'location-crumb' }, bannerMeta.crumb),
-      el('div', { class: 'banner-title-row' },
-        el('h2', null, bannerMeta.title),
+    const header = el('header', { class: 'loc-header' },
+      el('div', { class: 'loc-crumb' }, bannerMeta.crumb),
+      el('div', { class: 'loc-title-row' },
+        el('h2', { class: 'loc-title' }, bannerMeta.title),
         bannerMeta.wikiUrl
-          ? el('a', { class: 'wiki-link banner-wiki', href: bannerMeta.wikiUrl, target: '_blank', rel: 'noopener noreferrer' }, 'Wiki ↗')
+          ? el('a', {
+            class: 'icon-button',
+            href: bannerMeta.wikiUrl,
+            target: '_blank',
+            rel: 'noopener noreferrer',
+            'aria-label': `Open ${bannerMeta.title} on the Mass Effect Wiki`
+          }, icon('openNew'))
           : null
       ),
-      bannerMeta.badges.length ? el('div', { class: 'badges' }, ...bannerMeta.badges) : null,
-      bannerMeta.squadTipText ? el('div', { class: 'banner-squad' }, bannerMeta.squadTipText) : null
+      bannerMeta.status
+        ? el('p', { class: `loc-status tone-${bannerMeta.status.tone}` },
+          icon(bannerMeta.status.icon, 'ic sm'),
+          bannerMeta.status.text
+        )
+        : null,
+      metaLine(bannerMeta.meta, 'loc-meta'),
+      bannerMeta.squadTipText
+        ? el('p', { class: 'loc-squad' }, icon('squad', 'ic sm'), bannerMeta.squadTipText)
+        : null
     );
 
-    const nodes = [bannerCard];
+    const nodes = [header];
 
     if (isUncPlanet) {
-      nodes.push(el('p', { class: 'unc-reassure' }, 'Nothing locks when you leave — revisit anytime before Ilos.'));
       nodes.push(...makoCards);
       if (dontMissFooterNotes.length) nodes.push(...dontMissFooterNotes);
     } else {
-      if (!suppressDefaultDontMiss && (dontMissItems.length || dontMissNotes.length || dontMissFooterNotes.length || loc.startsWith('body:'))) {
-        const isOneWayBody = loc.startsWith('body:') && ONE_WAY_HUBS.has(BODY_TO_MISSION_AREA[loc.slice(5)] || '');
+      if (!suppressDefaultDontMiss && (dontMissItems.length || dontMissNotes.length || dontMissFooterNotes.length)) {
         const dmCard = el('div', { class: 'card card-flush' },
           el('div', { class: 'location-section-head' },
-            el('h3', null, "Don't Miss Before Leaving"),
-            el('span', { class: `count-badge${leaveOpenCount === 0 ? ' complete' : ''}` }, leaveOpenCount === 0 ? 'Clear ✓' : `${leaveOpenCount} open`)
+            el('h3', null, "Don't miss before leaving"),
+            el('span', { class: `count${leaveOpenCount === 0 ? ' complete' : ' alert'}` }, leaveOpenCount === 0 ? 'Clear' : `${leaveOpenCount} open`)
           ),
           ...dontMissNotes,
           dontMissItems.length
@@ -1516,9 +1624,7 @@
               hideMissableBadge: true,
               collapseKey: `dm_${loc}`
             })
-            : (!dontMissNotes.length && isOneWayBody
-              ? el('div', { class: 'callout ok', style: 'border-bottom:0;' }, el('strong', null, 'Nothing missable left here ✓ '), 'Safe to depart once ready.')
-              : null),
+            : null,
           ...dontMissFooterNotes
         );
         nodes.push(dmCard);
@@ -1531,8 +1637,8 @@
       nodes.push(
         el('div', { class: 'card card-flush' },
           el('div', { class: 'location-section-head' },
-            el('h3', null, isUncPlanet ? 'Mission Here' : "While You're Here"),
-            el('span', { class: `count-badge${doneInWhile === whileHereMissions.length ? ' complete' : ''}` }, `${doneInWhile}/${whileHereMissions.length}`)
+            el('h3', null, isUncPlanet ? 'Mission here' : "While you're here"),
+            el('span', { class: `count${doneInWhile === whileHereMissions.length ? ' complete' : ''}` }, `${doneInWhile}/${whileHereMissions.length}`)
           ),
           buildFocusMissionList(whileHereMissions, doneSet, acqSet, isResolvedGeneral, {
             hideAreaBadge: true,
@@ -1552,7 +1658,7 @@
           type: 'button',
           class: 'btn secondary full next-route-btn',
           onclick: () => selectLocation(`sys:${nextRouteSys.id}`)
-        }, `Next on route: ${formatRoute(nextRouteSys)} ${nextRouteSys.name} →`)
+        }, `Next on route: ${formatRoute(nextRouteSys)} ${nextRouteSys.name}`, icon('arrowRight', 'ic sm'))
       );
     }
 
@@ -1625,35 +1731,37 @@
     const cbId = `m-cb-${activeTab}-${state.currentLocation ? 'loc' : 'all'}-${m.id}`;
     const detailKey = `md:${m.id}`;
 
-    const badges = [];
-    if (m.kind === 'main') badges.push(el('span', { class: 'badge main' }, 'Main'));
-    else if (m.kind === 'dlc') badges.push(el('span', { class: 'badge main' }, m.edition === 'original' ? 'DLC · Original' : 'DLC'));
-    if (m.exclusiveLabel) badges.push(el('span', { class: 'badge collect' }, m.exclusiveLabel));
-    if (m.missable && !hideMissableBadge) badges.push(el('span', { class: 'badge missable' }, 'Missable'));
-    if (showDeadlineChip && m.cutoff && m.cutoff !== 'main_story' && SHORT_CUTOFF_LABEL[m.cutoff]) {
-      badges.push(el('span', { class: 'badge deadline' }, `⏳ ${SHORT_CUTOFF_LABEL[m.cutoff]}`));
-    }
-    if (m.softDeadline && !isDone) {
-      badges.push(el('span', { class: 'badge persuade' }, `⏳ ${m.softDeadline.split(' (')[0]}`));
-    }
-    if (m.background) badges.push(el('span', { class: 'badge' }, m.background.charAt(0).toUpperCase() + m.background.slice(1)));
-    if (m.persuade) badges.push(el('span', { class: 'badge persuade' }, m.persuade));
-    for (const sk of m.skills || []) badges.push(el('span', { class: 'badge' }, sk));
-
     const activeHubArea = state.currentLocation.startsWith('hub:')
       ? state.currentLocation.slice(4)
       : state.currentLocation.startsWith('body:')
         ? (BODY_TO_MISSION_AREA[state.currentLocation.slice(5)] || null)
         : null;
-    if (m.foundArea && m.foundArea !== m.area && activeHubArea === m.foundArea) {
-      badges.push(el('span', { class: 'badge' }, 'Pickup here'));
-    }
+    const pickupHere = m.foundArea && m.foundArea !== m.area && activeHubArea === m.foundArea;
+
+    const segs = [];
+    if (pickupHere) segs.push({ text: 'Pick up here', tone: 'primary' });
+    if (m.kind === 'main') segs.push({ text: 'Main', tone: 'primary' });
+    else if (m.kind === 'dlc') segs.push({ text: m.edition === 'original' ? 'DLC · Original' : 'DLC', tone: 'primary' });
+    if (m.exclusiveLabel) segs.push(m.exclusiveLabel);
+    if (!hideAreaBadge && missionGroupBy !== 'area') segs.push(AREA_LABEL.get(m.area) || m.area);
+    if (m.background) segs.push(cap(m.background));
+    if (m.persuade) segs.push({ text: m.persuade, tone: 'tertiary' });
+    for (const sk of m.skills || []) segs.push(sk);
     if (state.showSquadTips && m.squadTip && m.squadTip.squad.length && !focusCompact) {
       const names = m.squadTip.squad.map(id => SQUAD_NAME.get(id) || id).join(', ');
-      badges.push(el('span', { class: 'badge squad' }, `Squad: ${names}`));
+      segs.push({ text: `Squad: ${names}`, tone: 'tertiary' });
     }
-    if (!hideAreaBadge && missionGroupBy !== 'area') {
-      badges.push(el('span', { class: 'badge' }, AREA_LABEL.get(m.area) || m.area));
+
+    const inds = [];
+    if (!isDone) {
+      if (showDeadlineChip && m.cutoff && m.cutoff !== 'main_story' && SHORT_CUTOFF_LABEL[m.cutoff]) {
+        inds.push({ tone: 'warn', icon: 'clock', text: SHORT_CUTOFF_LABEL[m.cutoff] });
+      } else if (m.missable && !hideMissableBadge) {
+        inds.push({ tone: 'error', text: 'Missable' });
+      }
+      if (m.softDeadline) {
+        inds.push({ tone: 'warn', icon: 'clock', text: m.softDeadline.split(' (')[0] });
+      }
     }
 
     const detailBody = [];
@@ -1683,15 +1791,15 @@
       detailBody.push(
         el('button', {
           type: 'button',
-          class: 'btn secondary inline-link-btn',
+          class: 'btn text inline-link-btn',
           onclick: () => jumpToMissionTarget(m)
-        }, target.label)
+        }, target.label, icon('arrowRight', 'ic sm'))
       );
     }
 
     const subtitleText = focusCompact ? (m.found || m.altTitle || null) : (m.altTitle || null);
 
-    return el('div', { class: `item-row${focusCompact ? ' compact' : ''}${isDone ? ' done' : ''}` },
+    return el('div', { class: `item-row${isDone ? ' done' : ''}` },
       el('div', { class: 'item-main' },
         el('label', { class: 'row-check-label', for: cbId },
           el('input', {
@@ -1703,8 +1811,8 @@
           }),
           el('span', { class: 'item-content' },
             el('span', { class: 'item-title' }, m.title),
-            subtitleText ? el('span', { class: 'item-alt' }, subtitleText) : null,
-            badges.length ? el('span', { class: 'badges' }, badges) : null
+            subtitleText ? el('span', { class: 'li-support' }, subtitleText) : null,
+            metaLine(segs, 'li-meta', inds.slice(0, 2).map(indicatorChip))
           )
         ),
         m.trackAcquired && !isDone
@@ -1714,7 +1822,7 @@
             'aria-pressed': isAcq ? 'true' : 'false',
             'aria-label': `Mark ${m.title} picked up`,
             onclick: () => commit(S.setMissionAcquired(state, m.id, !isAcq))
-          }, isAcq ? '✓ Picked up' : 'Picked up?')
+          }, isAcq ? [icon('check', 'ic xs'), 'Picked up'] : 'Picked up?')
           : null
       ),
       detailBody.length
@@ -1740,7 +1848,7 @@
       const rem = progress.cutoffRemaining.before_steal_normandy || 0;
       return rem > 0
         ? el('div', { class: 'callout danger' }, el('strong', null, 'Last chance on Citadel: '), `${rem} Lockdown-only assignment(s) left before talking to Captain Anderson to steal the Normandy.`)
-        : el('div', { class: 'callout ok' }, el('strong', null, 'Lockdown clear: '), 'Both Lockdown-only Citadel assignments are done.');
+        : null;
     }
     if (periodId === 'endgame') {
       const remIlos = progress.cutoffRemaining.before_ilos || 0;
@@ -1750,7 +1858,7 @@
           `${remIlos} UNC / Galaxy assignment(s) still open before traveling through the Mu Relay to Ilos.`
         );
       }
-      return el('div', { class: 'callout ok' }, el('strong', null, 'Ready for Ilos: '), 'Every pre-Ilos assignment is checked off!');
+      return null;
     }
     return null;
   }
@@ -1760,35 +1868,46 @@
     const acqSet = new Set(state.missionsAcquired);
     const q = missionSearch.trim();
 
+    const clearBtn = el('button', {
+      type: 'button',
+      class: 'icon-button',
+      hidden: !missionSearch,
+      'aria-label': 'Clear search',
+      onclick: () => {
+        missionSearch = '';
+        const inp = document.getElementById('mission-search');
+        if (inp) {
+          inp.value = '';
+          inp.focus();
+        }
+        clearBtn.hidden = true;
+        renderMissionsListOnly(S.computeProgress(state, D));
+      }
+    }, icon('close'));
+
     const controls = el('div', { class: 'controls' },
       el('search', null,
-        el('div', { class: 'search-row' },
+        el('div', { class: 'search-bar' },
+          icon('search'),
           el('input', {
             type: 'search',
             class: 'search-input',
             id: 'mission-search',
             value: missionSearch,
-            placeholder: state.showSquadTips ? 'Search missions, NPCs, Keepers, squad…' : 'Search missions, NPCs, Keepers…',
+            placeholder: state.showSquadTips ? 'Search missions, NPCs, Keepers, squad' : 'Search missions, NPCs, Keepers',
             'aria-label': 'Search missions',
             oninput: e => {
               missionSearch = e.target.value;
-              renderMissionsListOnly(progress);
+              clearBtn.hidden = !missionSearch;
+              renderMissionsListOnly(S.computeProgress(state, D));
             }
           }),
-          q ? el('button', {
-            type: 'button',
-            class: 'clear-search',
-            onclick: () => {
-              missionSearch = '';
-              render({ preserveScroll: false });
-              document.getElementById('mission-search')?.focus();
-            }
-          }, 'Clear') : null
+          clearBtn
         )
       ),
       el('div', { class: 'segmented', role: 'group', 'aria-label': 'Group missions by' },
         ['period', 'area', 'cutoff'].map(mode => {
-          const labels = { period: 'Period', area: 'Area / Planet', cutoff: 'Cutoff' };
+          const labels = { period: 'Period', area: 'Area', cutoff: 'Cutoff' };
           return el('button', {
             type: 'button',
             'aria-pressed': missionGroupBy === mode ? 'true' : 'false',
@@ -1800,46 +1919,47 @@
           }, labels[mode]);
         })
       ),
-      el('div', { class: 'filter-row' },
-        el('button', {
-          type: 'button',
-          class: 'pill-btn',
-          'aria-pressed': missionHideDone ? 'true' : 'false',
-          onclick: () => {
-            missionHideDone = !missionHideDone;
-            render({ preserveScroll: true });
-          }
-        }, 'Hide done'),
-        el('button', {
-          type: 'button',
-          class: 'pill-btn',
-          'aria-pressed': missionOnlyActive ? 'true' : 'false',
-          onclick: () => {
-            missionOnlyActive = !missionOnlyActive;
-            render({ preserveScroll: true });
-          }
-        }, 'Active'),
-        el('button', {
-          type: 'button',
-          class: 'pill-btn',
-          'aria-pressed': missionOnlyMissable ? 'true' : 'false',
-          onclick: () => {
-            missionOnlyMissable = !missionOnlyMissable;
-            render({ preserveScroll: true });
-          }
-        }, 'Missable'),
-        state.showSquadTips
-          ? el('button', {
+      el('div', { class: 'filter-bar' },
+        el('div', { class: 'chip-row', role: 'group', 'aria-label': 'Filters' },
+          el('button', {
             type: 'button',
             class: 'pill-btn',
-            'aria-pressed': missionOnlySquad ? 'true' : 'false',
+            'aria-pressed': missionHideDone ? 'true' : 'false',
             onclick: () => {
-              missionOnlySquad = !missionOnlySquad;
+              missionHideDone = !missionHideDone;
               render({ preserveScroll: true });
             }
-          }, 'Squad tip')
-          : null,
-        el('span', { class: 'grow-spacer' }),
+          }, 'Hide done'),
+          el('button', {
+            type: 'button',
+            class: 'pill-btn',
+            'aria-pressed': missionOnlyActive ? 'true' : 'false',
+            onclick: () => {
+              missionOnlyActive = !missionOnlyActive;
+              render({ preserveScroll: true });
+            }
+          }, 'Active'),
+          el('button', {
+            type: 'button',
+            class: 'pill-btn',
+            'aria-pressed': missionOnlyMissable ? 'true' : 'false',
+            onclick: () => {
+              missionOnlyMissable = !missionOnlyMissable;
+              render({ preserveScroll: true });
+            }
+          }, 'Missable'),
+          state.showSquadTips
+            ? el('button', {
+              type: 'button',
+              class: 'pill-btn',
+              'aria-pressed': missionOnlySquad ? 'true' : 'false',
+              onclick: () => {
+                missionOnlySquad = !missionOnlySquad;
+                render({ preserveScroll: true });
+              }
+            }, 'Squad tips')
+            : null
+        ),
         el('button', {
           type: 'button',
           class: 'toggle-all-btn',
@@ -1856,11 +1976,7 @@
     const listHost = el('section', { class: 'accordion', id: 'missions-list', 'aria-label': 'Mission groups' });
     fillMissionsList(listHost, progress, doneSet, acqSet, q);
 
-    mainEl.replaceChildren(
-      controls,
-      listHost,
-      el('p', { class: 'footer-note' }, 'Tip: Use the Here tab to focus on your current planet, hub, or star system.')
-    );
+    mainEl.replaceChildren(controls, listHost);
     syncToggleAllButton();
   }
 
@@ -1888,15 +2004,16 @@
       if (missionGroupBy === 'period') {
         const callout = buildPeriodCallout(grp.id, progress);
         if (callout) bodyChildren.push(callout);
-      } else if (missionGroupBy === 'cutoff' && grp.id !== 'main_story') {
+      } else if (missionGroupBy === 'cutoff' && (grp.id === 'before_lockdown' || grp.id === 'before_steal_normandy')) {
         const rem = grpTotal - grpDone;
-        bodyChildren.push(
-          rem > 0
-            ? el('div', { class: `callout${grp.id === 'before_lockdown' || grp.id === 'before_steal_normandy' ? ' danger' : ''}` },
+        if (rem > 0) {
+          bodyChildren.push(
+            el('div', { class: 'callout danger' },
               el('strong', null, `${rem} remaining`),
-              ` — complete ${grp.label.toLowerCase()}.`)
-            : el('div', { class: 'callout ok' }, el('strong', null, 'Complete — '), 'everything in this cutoff is done.')
-        );
+              ` — complete ${grp.label.toLowerCase()}.`
+            )
+          );
+        }
       }
 
       for (const m of filtered) bodyChildren.push(buildMissionRow(m, doneSet, acqSet));
@@ -1909,7 +2026,7 @@
         },
           el('summary', null,
             el('span', { class: 'summary-title' }, grp.label),
-            el('span', { class: `count-badge${grpDone === grpTotal ? ' complete' : ''}` }, `${grpDone}/${grpTotal}`)
+            el('span', { class: `count${grpDone === grpTotal ? ' complete' : ''}` }, `${grpDone}/${grpTotal}`)
           ),
           el('div', { class: 'group-body' }, bodyChildren)
         )
@@ -1928,7 +2045,7 @@
           },
             el('summary', null,
               el('span', { class: 'summary-title' }, 'Citadel Keepers matching search'),
-              el('span', { class: 'count-badge' }, `${matchedKeepers.length}`)
+              el('span', { class: 'count' }, `${matchedKeepers.length}`)
             ),
             el('div', { class: 'group-body' }, buildKeepersBody('all', q))
           )
@@ -1981,23 +2098,15 @@
     const cbId = `b-cb-${activeTab}-${state.currentLocation ? 'loc' : 'all'}-${b.id}`;
     const detailKey = `bd:${b.id}`;
 
-    const badges = [];
-    const typeLabel = { mission: 'Plot World', land: 'Land (Mako)', survey: 'Survey', ship: 'Board Ship', station: 'Station' };
-    badges.push(el('span', { class: `badge${b.bodyType === 'mission' ? ' main' : ''}` }, typeLabel[b.bodyType] || b.bodyType));
-    if (b.bearing) badges.push(el('span', { class: 'badge' }, b.bearing));
-    if (b.hazard) badges.push(el('span', { class: 'badge hazard' }, b.hazard));
-    if (b.assignmentLabel) badges.push(el('span', { class: 'badge squad' }, b.assignmentLabel));
-    if (bp) {
-      badges.push(el('span', {
-        class: `badge ${bp.done >= bp.total ? 'done' : bp.done > 0 ? 'persuade' : 'collect'}`
-      }, `${bp.done}/${bp.total} surface`));
-    } else {
-      for (const [k, count] of Object.entries(b.yields || {})) {
-        const label = COLLECTION_LABEL.get(k) || k;
-        const isMineral = k === 'gas' || k === 'heavy' || k === 'light' || k === 'rare';
-        badges.push(el('span', { class: `badge ${isMineral ? 'mineral' : 'collect'}` }, count > 1 ? `${label} ×${count}` : label));
-      }
-    }
+    const typeLabel = { mission: 'Story world', land: 'Mako', survey: 'Survey', ship: 'Board ship', station: 'Station' };
+    const yieldSegs = bp ? [] : Object.entries(b.yields || {}).map(([k, count]) => `${COLLECTION_LABEL.get(k) || k}${count > 1 ? ` ×${count}` : ''}`);
+    const segs = [
+      b.assignmentLabel ? { text: b.assignmentLabel, tone: 'primary' } : null,
+      typeLabel[b.bodyType] || b.bodyType,
+      b.bearing || null,
+      b.hazard ? { text: b.hazard, tone: 'tertiary' } : null,
+      ...yieldSegs
+    ];
 
     const extra = [];
     if (bp) {
@@ -2017,23 +2126,26 @@
     }
     if (b.wikiUrl) {
       extra.push(
-        el('a', { class: 'wiki-link', href: b.wikiUrl, target: '_blank', rel: 'noopener noreferrer' }, 'Mass Effect Wiki ↗')
+        el('a', { class: 'wiki-link', href: b.wikiUrl, target: '_blank', rel: 'noopener noreferrer' },
+          'Mass Effect Wiki',
+          icon('openNew', 'ic xs')
+        )
       );
     }
     if (focusOnTap || (b.bodyType === 'land' && state.currentLocation !== `body:${b.id}`)) {
       extra.push(
         el('button', {
           type: 'button',
-          class: 'btn secondary inline-link-btn',
+          class: 'btn text inline-link-btn',
           onclick: () => {
             activeTab = 'here';
             selectLocation(`body:${b.id}`);
           }
-        }, `Focus ${b.name} →`)
+        }, `Focus ${b.name}`, icon('arrowRight', 'ic sm'))
       );
     }
 
-    const summaryLabel = bp ? `Surface checklist (${bp.done}/${bp.total})` : 'Notes / Link';
+    const summaryLabel = bp ? 'Surface items' : 'Notes & link';
 
     return el('div', { class: `item-row${isDone ? ' done' : ''}` },
       el('div', { class: 'item-main' },
@@ -2047,9 +2159,12 @@
             onchange: e => commit(S.setBodyDone(state, b.id, e.target.checked, D))
           }),
           el('span', { class: 'item-content' },
-            el('span', { class: 'item-title' }, b.name),
-            showSystemName ? el('span', { class: 'item-alt' }, `${sys.name} · ${formatRoute(sys)}`) : null,
-            el('span', { class: 'badges' }, badges)
+            el('span', { class: 'item-title-row' },
+              el('span', { class: 'item-title' }, b.name),
+              bp ? el('span', { class: `count${bp.done >= bp.total ? ' complete' : ''}` }, `${bp.done}/${bp.total}`) : null
+            ),
+            showSystemName ? el('span', { class: 'li-support' }, `${sys.name} · ${formatRoute(sys)}`) : null,
+            metaLine(segs)
           )
         )
       ),
@@ -2066,35 +2181,46 @@
     const doneSet = new Set(state.bodiesDone);
     const q = galaxySearch.trim();
 
+    const clearBtn = el('button', {
+      type: 'button',
+      class: 'icon-button',
+      hidden: !galaxySearch,
+      'aria-label': 'Clear search',
+      onclick: () => {
+        galaxySearch = '';
+        const inp = document.getElementById('galaxy-search');
+        if (inp) {
+          inp.value = '';
+          inp.focus();
+        }
+        clearBtn.hidden = true;
+        renderGalaxyListOnly(S.computeProgress(state, D));
+      }
+    }, icon('close'));
+
     const controls = el('div', { class: 'controls' },
       el('search', null,
-        el('div', { class: 'search-row' },
+        el('div', { class: 'search-bar' },
+          icon('search'),
           el('input', {
             type: 'search',
             class: 'search-input',
             id: 'galaxy-search',
             value: galaxySearch,
-            placeholder: 'Search planets, clusters, asteroids, minerals…',
+            placeholder: 'Search planets, clusters, minerals',
             'aria-label': 'Search galaxy',
             oninput: e => {
               galaxySearch = e.target.value;
-              renderGalaxyListOnly(progress);
+              clearBtn.hidden = !galaxySearch;
+              renderGalaxyListOnly(S.computeProgress(state, D));
             }
           }),
-          q ? el('button', {
-            type: 'button',
-            class: 'clear-search',
-            onclick: () => {
-              galaxySearch = '';
-              render({ preserveScroll: false });
-              document.getElementById('galaxy-search')?.focus();
-            }
-          }, 'Clear') : null
+          clearBtn
         )
       ),
       el('div', { class: 'segmented', role: 'group', 'aria-label': 'Group galaxy by' },
         ['route', 'cluster', 'unlock'].map(mode => {
-          const labels = { route: 'Route #', cluster: 'Cluster', unlock: 'Unlock' };
+          const labels = { route: 'Route', cluster: 'Cluster', unlock: 'Unlock' };
           return el('button', {
             type: 'button',
             'aria-pressed': galaxyGroupBy === mode ? 'true' : 'false',
@@ -2106,17 +2232,18 @@
           }, labels[mode]);
         })
       ),
-      el('div', { class: 'filter-row' },
-        el('button', {
-          type: 'button',
-          class: 'pill-btn',
-          'aria-pressed': galaxyHideDone ? 'true' : 'false',
-          onclick: () => {
-            galaxyHideDone = !galaxyHideDone;
-            render({ preserveScroll: true });
-          }
-        }, 'Hide done'),
-        el('span', { class: 'grow-spacer' }),
+      el('div', { class: 'filter-bar' },
+        el('div', { class: 'chip-row', role: 'group', 'aria-label': 'Filters' },
+          el('button', {
+            type: 'button',
+            class: 'pill-btn',
+            'aria-pressed': galaxyHideDone ? 'true' : 'false',
+            onclick: () => {
+              galaxyHideDone = !galaxyHideDone;
+              render({ preserveScroll: true });
+            }
+          }, 'Hide done')
+        ),
         el('button', {
           type: 'button',
           class: 'toggle-all-btn',
@@ -2133,11 +2260,7 @@
     const listHost = el('section', { class: 'accordion', id: 'galaxy-list', 'aria-label': 'Star systems' });
     fillGalaxyList(listHost, doneSet, progress, q);
 
-    mainEl.replaceChildren(
-      controls,
-      listHost,
-      el('p', { class: 'footer-note' }, 'Mako surface items (including mission sites) stay synced 1:1 with the Here and Collect tabs.')
-    );
+    mainEl.replaceChildren(controls, listHost);
     syncToggleAllButton();
   }
 
@@ -2171,7 +2294,7 @@
                 sys.name,
                 el('span', { class: 'summary-sub' }, `${sys.cluster} · ${sys.unlock}`)
               ),
-              el('span', { class: `count-badge${grpDone === grpTotal ? ' complete' : ''}` }, `${grpDone}/${grpTotal}`)
+              el('span', { class: `count${grpDone === grpTotal ? ' complete' : ''}` }, `${grpDone}/${grpTotal}`)
             ),
             el('div', { class: 'group-body' }, filtered.map(b => buildBodyRow(b, sys, doneSet, progress, false)))
           )
@@ -2210,7 +2333,7 @@
                 clusterName,
                 el('span', { class: 'summary-sub' }, `${systems.length} system(s)`)
               ),
-              el('span', { class: `count-badge${grpDone === allBodies.length ? ' complete' : ''}` }, `${grpDone}/${allBodies.length}`)
+              el('span', { class: `count${grpDone === allBodies.length ? ' complete' : ''}` }, `${grpDone}/${allBodies.length}`)
             ),
             el('div', { class: 'group-body' }, matchingPairs.map(({ b, sys }) => buildBodyRow(b, sys, doneSet, progress, true)))
           )
@@ -2242,7 +2365,7 @@
           },
             el('summary', null,
               el('span', { class: 'summary-title' }, up.label),
-              el('span', { class: `count-badge${grpDone === allBodies.length ? ' complete' : ''}` }, `${grpDone}/${allBodies.length}`)
+              el('span', { class: `count${grpDone === allBodies.length ? ' complete' : ''}` }, `${grpDone}/${allBodies.length}`)
             ),
             el('div', { class: 'group-body' }, matchingPairs.map(({ b, sys }) => buildBodyRow(b, sys, doneSet, progress, true)))
           )
@@ -2266,34 +2389,38 @@
     syncToggleAllButton();
   }
 
-  /* === Render Collect Tab (yield-scoped P0-4 fix + route sort + Remaining only) === */
+  /* === Render Collect Tab (yield-scoped sync, route sort, flush expanders) === */
   function renderCollect(progress) {
     const kp = progress.keepers;
 
-    const filterBar = el('div', { class: 'filter-row' },
-      el('button', {
-        type: 'button',
-        class: 'pill-btn',
-        'aria-pressed': collectRemainingOnly ? 'true' : 'false',
-        onclick: () => {
-          collectRemainingOnly = !collectRemainingOnly;
-          saveUiPrefs();
-          render({ preserveScroll: true });
-        }
-      }, 'Remaining only'),
-      el('span', { class: 'grow-spacer' }),
-      el('span', { class: 'small muted' }, 'Sorted by route #')
+    const filterBar = el('div', { class: 'filter-bar' },
+      el('div', { class: 'chip-row', role: 'group', 'aria-label': 'Filters' },
+        el('button', {
+          type: 'button',
+          class: 'pill-btn',
+          'aria-pressed': collectRemainingOnly ? 'true' : 'false',
+          onclick: () => {
+            collectRemainingOnly = !collectRemainingOnly;
+            saveUiPrefs();
+            render({ preserveScroll: true });
+          }
+        }, 'Remaining only')
+      ),
+      el('span', { class: 'small muted' }, 'Sorted by route')
     );
 
     const keeperCard = el('div', { class: 'card' },
       el('div', { class: 'card-head' },
         el('div', { class: 'card-title' }, 'Citadel: Scan the Keepers'),
-        el('span', { class: `count-badge${kp.quotaMet ? ' complete' : ''}` }, kp.quotaMet ? 'Quota met' : `${kp.done}/${kp.needed}`)
+        kp.quotaMet ? el('span', { class: 'count complete' }, 'Quota met') : null
       ),
       el('div', { class: 'progress-row' },
         el('div', { class: 'progress-meta' },
-          el('span', { class: 'muted' }, state.edition === 'legendary' ? 'LE1 target: 20 of 21 Keepers' : 'Original 2007 target: all 21 Keepers'),
-          el('strong', null, `${kp.done} / ${kp.needed} (${kp.total} total)`)
+          el('span', { class: 'muted' }, state.edition === 'legendary' ? 'LE1 target: 20 of 21' : 'Original 2007 target: all 21'),
+          el('span', null,
+            el('strong', null, `${kp.done} / ${kp.needed}`),
+            el('span', { class: 'small muted' }, ` of ${kp.total}`)
+          )
         ),
         el('progress', {
           class: kp.quotaMet ? 'met' : '',
@@ -2307,7 +2434,10 @@
         open: openGroups.has('c:keepers'),
         dataset: { groupKey: 'c:keepers' }
       },
-        el('summary', null, el('span', { class: 'summary-title' }, 'All 21 Keeper locations by district')),
+        el('summary', null,
+          el('span', { class: 'summary-title' }, 'Keeper locations by district'),
+          el('span', { class: `count${kp.quotaMet ? ' complete' : ''}` }, `${kp.done}/${kp.total}`)
+        ),
         el('div', { class: 'group-body' }, buildKeepersBody())
       )
     );
@@ -2325,7 +2455,10 @@
         el('div', { class: 'progress-row' },
           el('div', { class: 'progress-meta' },
             el('span', null, c.label),
-            el('strong', null, `${c.found} / ${c.needed} (${c.total} total)`)
+            el('span', null,
+              el('strong', null, `${c.found} / ${c.needed}`),
+              el('span', { class: 'small muted' }, ` of ${c.total}`)
+            )
           ),
           el('progress', {
             class: c.quotaMet ? 'met' : '',
@@ -2364,13 +2497,13 @@
                   }),
                   el('span', { class: 'item-content' },
                     el('span', { class: 'item-title' }, `${loc.bodyName}${countSuffix}`),
-                    el('span', { class: 'item-alt' }, `${routePrefix}${loc.cluster} › ${loc.systemName}${loc.bearing ? ` · ${loc.bearing}` : ''}`)
+                    el('span', { class: 'li-support' }, `${routePrefix}${loc.cluster} › ${loc.systemName}${loc.bearing ? ` · ${loc.bearing}` : ''}`)
                   )
                 )
               )
             );
           })
-          : [el('div', { class: 'callout ok', style: 'border-bottom:0;' }, 'All locations collected ✓')];
+          : [el('p', { class: 'empty-inline' }, 'All locations collected')];
 
         return el('details', {
           class: 'group-details',
@@ -2379,7 +2512,7 @@
         },
           el('summary', null,
             el('span', { class: 'summary-title' }, `${c.label} locations`),
-            el('span', { class: `count-badge${c.quotaMet ? ' complete' : ''}` }, `${c.found}/${c.total}`)
+            el('span', { class: `count${c.quotaMet ? ' complete' : ''}` }, `${c.found}/${c.total}`)
           ),
           el('div', { class: 'group-body' }, rows)
         );
@@ -2389,7 +2522,7 @@
         el('div', { class: 'card' },
           el('div', { class: 'card-head' },
             el('div', { class: 'card-title' }, assignmentName),
-            el('span', { class: `count-badge${allMet ? ' complete' : ''}` }, allMet ? 'Quota met' : 'In progress')
+            allMet ? el('span', { class: 'count complete' }, 'Quota met') : null
           ),
           ...bars,
           ...locationSections
@@ -2412,12 +2545,12 @@
       open: openGroups.has('s:checkpoints'),
       dataset: { groupKey: 's:checkpoints' }
     },
-      el('summary', null, el('span', { class: 'summary-title' }, 'Major Checkpoints & Lockouts')),
+      el('summary', null, el('span', { class: 'summary-title' }, 'Major checkpoints & lockouts')),
       el('div', { class: 'group-body' },
         D.CHECKPOINTS.map(cp =>
           el('div', { class: 'guide-card' },
             el('div', { class: 'guide-card-title' }, cp.title),
-            el('p', { class: 'small muted' }, cp.detail)
+            el('p', { class: 'muted' }, cp.detail)
           )
         )
       )
@@ -2428,25 +2561,27 @@
       open: openGroups.has('s:persuade'),
       dataset: { groupKey: 's:persuade' }
     },
-      el('summary', null, el('span', { class: 'summary-title' }, 'Persuade (Charm / Intimidate) Cheat Sheet')),
+      el('summary', null, el('span', { class: 'summary-title' }, 'Persuade (Charm / Intimidate) cheat sheet')),
       el('div', { class: 'group-body' },
-        el('table', { class: 'persuade-table' },
-          el('caption', { class: 'visually-hidden' }, 'Charm, Intimidate, and skill checks sorted from highest to lowest'),
-          el('thead', null,
-            el('tr', null,
-              el('th', { scope: 'col' }, 'Mission'),
-              el('th', { scope: 'col' }, 'Charm'),
-              el('th', { scope: 'col' }, 'Intim.'),
-              el('th', { scope: 'col' }, 'Note')
-            )
-          ),
-          el('tbody', null,
-            D.PERSUADE_CHEATSHEET.map(row =>
+        el('div', { class: 'table-wrap' },
+          el('table', { class: 'persuade-table' },
+            el('caption', { class: 'visually-hidden' }, 'Charm, Intimidate, and skill checks sorted from highest to lowest'),
+            el('thead', null,
               el('tr', null,
-                el('td', null, row.mission),
-                el('td', null, String(row.charm)),
-                el('td', null, String(row.intimidate)),
-                el('td', null, row.skill || '—')
+                el('th', { scope: 'col' }, 'Mission'),
+                el('th', { scope: 'col' }, 'Charm'),
+                el('th', { scope: 'col' }, 'Intim.'),
+                el('th', { scope: 'col' }, 'Note')
+              )
+            ),
+            el('tbody', null,
+              D.PERSUADE_CHEATSHEET.map(row =>
+                el('tr', null,
+                  el('td', null, row.mission),
+                  el('td', null, String(row.charm)),
+                  el('td', null, String(row.intimidate)),
+                  el('td', null, row.skill || '—')
+                )
               )
             )
           )
@@ -2464,7 +2599,7 @@
         D.EDITION_DIFFERENCES.map(df =>
           el('div', { class: 'guide-card' },
             el('div', { class: 'guide-card-title' }, df.title),
-            el('p', { class: 'small muted' }, df.detail)
+            el('p', { class: 'muted' }, df.detail)
           )
         )
       )
@@ -2478,7 +2613,7 @@
 
     if (!state.showSquadTips) {
       mainEl.replaceChildren(
-        el('h2', { class: 'section-heading' }, 'Quick Reference'),
+        el('h2', { class: 'section-heading' }, 'Quick reference'),
         quickRefSection,
         el('button', {
           type: 'button',
@@ -2489,7 +2624,7 @@
       return;
     }
 
-    const filterPills = el('div', { class: 'filter-row', role: 'group', 'aria-label': 'Filter matchups by squadmate' },
+    const filterPills = el('div', { class: 'chip-row', role: 'group', 'aria-label': 'Filter matchups by squadmate' },
       el('button', {
         type: 'button',
         class: 'pill-btn',
@@ -2524,10 +2659,8 @@
           items.map(it =>
             el('div', { class: 'guide-card' },
               el('div', { class: 'guide-card-title' }, it.title),
-              el('div', { class: 'badges' },
-                el('span', { class: 'badge squad' }, `Best: ${it.recommendation}`)
-              ),
-              el('p', { class: 'small muted' }, it.notes)
+              el('p', { class: 'guide-best' }, icon('squad', 'ic xs'), it.recommendation),
+              el('p', { class: 'muted' }, it.notes)
             )
           )
         )
@@ -2536,17 +2669,17 @@
 
     mainEl.replaceChildren(
       el('div', { class: 'section-head-row' },
-        el('h2', { class: 'section-heading' }, 'Squadmate Matchups'),
+        el('h2', { class: 'section-heading' }, 'Squadmate matchups'),
         el('button', {
           type: 'button',
-          class: 'pill-btn',
+          class: 'btn text',
           onclick: () => commit({ ...state, showSquadTips: false }, { toast: 'Squadmate recommendations hidden' })
         }, 'Hide squad tips')
       ),
       el('p', { class: 'small muted' }, 'Adapted from Temporaryeditor78\'s Mass Effect Wiki guide. Tap a squadmate to filter.'),
       filterPills,
       ...matchupSections,
-      el('h2', { class: 'section-heading', style: 'margin-top:6px;' }, 'Quick Reference'),
+      el('h2', { class: 'section-heading', style: 'margin-top:8px;' }, 'Quick reference'),
       quickRefSection
     );
   }
@@ -2567,6 +2700,10 @@
 
     if (preserveScroll) mainEl.scrollTop = scrollTop;
     else mainEl.scrollTop = 0;
+
+    if (headerEl) {
+      headerEl.dataset.scrolled = mainEl.scrollTop > 4 ? 'true' : 'false';
+    }
 
     if (restoreFocusId) {
       const target = document.getElementById(restoreFocusId);
@@ -2591,41 +2728,57 @@
     btn.setAttribute('aria-expanded', expand ? 'true' : 'false');
   }
 
-  /* === Settings & Save Dialog === */
+  /* === Settings & Save Dialog (M3 Basic Dialog) === */
   function openSettingsDialog() {
     const pinnacleWrap = el('div', { id: 'pinnacle-opt-wrap', hidden: state.edition !== 'legendary' },
-      el('label', { class: 'checkbox-line', for: 'opt-pinnacle' },
+      el('label', { class: 'switch-row', for: 'opt-pinnacle' },
+        el('span', { class: 'switch-label' },
+          'Include Pinnacle Station',
+          el('span', { class: 'switch-support' }, 'PC restoration mod for Legendary Edition')
+        ),
         el('input', {
           id: 'opt-pinnacle',
           type: 'checkbox',
+          role: 'switch',
+          class: 'switch',
           checked: Boolean(state.includePinnacleMod),
           onchange: e => commit(
             { ...state, includePinnacleMod: e.target.checked },
             { toast: e.target.checked ? 'Pinnacle Station shown' : 'Pinnacle Station hidden' }
           )
-        }),
-        'Include Pinnacle Station (PC Mod)'
+        })
       )
     );
 
-    const squadTipsToggle = el('label', { class: 'checkbox-line', for: 'opt-squad-tips' },
+    const squadTipsToggle = el('label', { class: 'switch-row', for: 'opt-squad-tips' },
+      el('span', { class: 'switch-label' },
+        'Squadmate recommendations',
+        el('span', { class: 'switch-support' }, 'Dialogue matchup tips on missions & planets')
+      ),
       el('input', {
         id: 'opt-squad-tips',
         type: 'checkbox',
+        role: 'switch',
+        class: 'switch',
         checked: state.showSquadTips !== false,
         onchange: e => commit(
           { ...state, showSquadTips: e.target.checked },
           { toast: e.target.checked ? 'Squadmate recommendations shown' : 'Squadmate recommendations hidden' }
         )
-      }),
-      'Show squadmate recommendations'
+      })
     );
 
     const wakeLockSupported = 'wakeLock' in navigator;
-    const wakeLockToggle = el('label', { class: 'checkbox-line', for: 'opt-wakelock' },
+    const wakeLockToggle = el('label', { class: 'switch-row', for: 'opt-wakelock' },
+      el('span', { class: 'switch-label' },
+        'Keep screen on while open',
+        el('span', { class: 'switch-support' }, wakeLockSupported ? 'Prevents phone sleep beside a controller' : 'Not supported in this browser')
+      ),
       el('input', {
         id: 'opt-wakelock',
         type: 'checkbox',
+        role: 'switch',
+        class: 'switch',
         disabled: !wakeLockSupported,
         checked: wakeLockSupported && keepScreenOn,
         onchange: e => {
@@ -2634,13 +2787,15 @@
           syncWakeLock();
           showToast(keepScreenOn ? 'Keeping screen awake' : 'Screen sleep restored');
         }
-      }),
-      wakeLockSupported ? 'Keep screen on while open' : 'Keep screen on (not supported by this browser)'
+      })
     );
 
     const bgSelect = el('select', {
       id: 'opt-bg',
-      onchange: e => commit({ ...state, background: e.target.value }, { toast: 'Background filter updated' })
+      onchange: e => commit(
+        { ...state, background: e.target.value },
+        { toast: 'Background filter updated', undoable: true }
+      )
     }, D.BACKGROUNDS.map(b => el('option', { value: b.id, selected: state.background === b.id }, b.label)));
 
     const themeSeg = el('div', { class: 'segmented', role: 'group', 'aria-label': 'Color theme' },
@@ -2652,7 +2807,7 @@
             commit({ ...state, theme: t });
             openSettingsDialog();
           }
-        }, t.charAt(0).toUpperCase() + t.slice(1))
+        }, cap(t))
       )
     );
 
@@ -2662,7 +2817,11 @@
           type: 'button',
           'aria-pressed': state.edition === ed.id ? 'true' : 'false',
           onclick: () => {
-            commit({ ...state, edition: ed.id }, { toast: `Switched to ${ed.label}` });
+            if (state.edition === ed.id) return;
+            commit(
+              { ...state, edition: ed.id },
+              { toast: `Switched to ${ed.label}`, undoable: true }
+            );
             openSettingsDialog();
           }
         }, ed.label)
@@ -2681,48 +2840,62 @@
 
     dialogEl.replaceChildren(
       el('div', { class: 'dialog-head' },
-        el('h1', { id: 'dialog-title' }, 'Settings & Save'),
+        el('h1', { id: 'dialog-title' }, 'Settings & save'),
         el('button', {
           type: 'button',
           class: 'icon-button dialog-close',
           'aria-label': 'Close settings',
           onclick: () => dialogEl.close()
-        }, '✕')
+        }, icon('close'))
       ),
-      el('fieldset', { class: 'field', style: 'border:0;padding:0;margin:0;' },
-        el('legend', null, 'Game Edition'),
-        edSeg
-      ),
-      pinnacleWrap,
-      squadTipsToggle,
-      wakeLockToggle,
-      el('div', { class: 'field' },
-        el('label', { for: 'opt-bg' }, 'Shepard Background Assignment'),
-        bgSelect
-      ),
-      el('fieldset', { class: 'field', style: 'border:0;padding:0;margin:0;' },
-        el('legend', null, 'Theme'),
-        themeSeg
-      ),
-      el('div', { class: 'field' },
-        el('label', { for: 'opt-notes' }, 'Playthrough Notes (saved in JSON)'),
-        notesArea
+      el('section', { class: 'dialog-section' },
+        el('h2', null, 'Game'),
+        el('fieldset', { class: 'field', style: 'border:0;padding:0;margin:0;' },
+          el('legend', { class: 'visually-hidden' }, 'Game edition'),
+          edSeg
+        ),
+        pinnacleWrap,
+        el('div', { class: 'field' },
+          el('label', { for: 'opt-bg' }, 'Shepard background assignment'),
+          bgSelect
+        )
       ),
       el('hr', { class: 'divider' }),
-      el('div', { class: 'dialog-actions' },
-        el('button', { type: 'button', class: 'btn primary', onclick: exportJson }, 'Export JSON'),
+      el('section', { class: 'dialog-section' },
+        el('h2', null, 'Display'),
+        el('fieldset', { class: 'field', style: 'border:0;padding:0;margin:0;' },
+          el('legend', { class: 'visually-hidden' }, 'Theme'),
+          themeSeg
+        ),
+        squadTipsToggle,
+        wakeLockToggle
+      ),
+      el('hr', { class: 'divider' }),
+      el('section', { class: 'dialog-section' },
+        el('h2', null, 'Notes'),
+        el('div', { class: 'field' },
+          el('label', { for: 'opt-notes' }, 'Saved in JSON export'),
+          notesArea
+        )
+      ),
+      el('hr', { class: 'divider' }),
+      el('section', { class: 'dialog-section' },
+        el('h2', null, 'Save data'),
+        el('p', { class: 'small muted' }, 'Autosaves on this device. Export before clearing browser data or switching devices.'),
+        el('div', { class: 'dialog-actions spread' },
+          el('button', { type: 'button', class: 'btn primary', onclick: exportJson }, 'Export JSON'),
+          el('button', {
+            type: 'button',
+            class: 'btn secondary',
+            onclick: () => importFileEl.click()
+          }, 'Import JSON')
+        ),
         el('button', {
           type: 'button',
-          class: 'btn secondary',
-          onclick: () => importFileEl.click()
-        }, 'Import JSON')
-      ),
-      el('button', {
-        type: 'button',
-        class: 'btn danger full',
-        onclick: openResetConfirmDialog
-      }, 'Reset progress'),
-      el('p', { class: 'small muted' }, 'Everything autosaves in your browser on this device. Export JSON before clearing browser data or switching devices.')
+          class: 'btn text danger-text full',
+          onclick: openResetConfirmDialog
+        }, 'Reset progress')
+      )
     );
 
     if (!dialogEl.open) dialogEl.showModal();
@@ -2737,13 +2910,13 @@
           class: 'icon-button dialog-close',
           'aria-label': 'Close',
           onclick: () => dialogEl.close()
-        }, '✕')
+        }, icon('close'))
       ),
-      el('p', { class: 'small muted' }, 'This clears all checked missions, surveyed planets, Mako surface items, Keepers, and notes. Export JSON first if you want a backup.'),
+      el('p', { class: 'muted' }, 'This clears all checked missions, surveyed planets, Mako surface items, Keepers, and notes. Export JSON first if you want a backup.'),
       el('div', { class: 'dialog-actions' },
         el('button', {
           type: 'button',
-          class: 'btn secondary',
+          class: 'btn text',
           autofocus: true,
           onclick: () => dialogEl.close()
         }, 'Cancel'),
@@ -2753,7 +2926,7 @@
           onclick: () => {
             storageCorrupt = false;
             corruptRaw = null;
-            commit(S.createDefaultState(), { toast: 'Progress reset (tap Undo to restore)' });
+            commit(S.createDefaultState(), { toast: 'Progress reset', undoable: true });
             dialogEl.close();
           }
         }, 'Reset')
@@ -2773,16 +2946,16 @@
           class: 'icon-button dialog-close',
           'aria-label': 'Close',
           onclick: () => dialogEl.close()
-        }, '✕')
+        }, icon('close'))
       ),
-      el('p', { class: 'small' }, `Replace current checklist with this ${edLabel} save?`),
-      el('div', { class: 'callout' },
+      el('p', null, `Replace current checklist with this ${edLabel} save?`),
+      el('div', { class: 'callout neutral' },
         `${p.missions.done}/${p.missions.total} missions · ${p.bodies.done}/${p.bodies.total} worlds · ${p.keepers.done}/${p.keepers.needed} Keepers`
       ),
       el('div', { class: 'dialog-actions' },
         el('button', {
           type: 'button',
-          class: 'btn secondary',
+          class: 'btn text',
           autofocus: true,
           onclick: () => dialogEl.close()
         }, 'Cancel'),
@@ -2792,16 +2965,22 @@
           onclick: () => {
             storageCorrupt = false;
             corruptRaw = null;
-            commit(importedState, { toast: 'Save file imported' });
+            commit(importedState, { toast: 'Save file imported', undoable: true });
             dialogEl.close();
           }
-        }, 'Import & Replace')
+        }, 'Import & replace')
       )
     );
     if (!dialogEl.open) dialogEl.showModal();
   }
 
   /* === Event Listeners === */
+  mainEl.addEventListener('scroll', () => {
+    if (headerEl) {
+      headerEl.dataset.scrolled = mainEl.scrollTop > 4 ? 'true' : 'false';
+    }
+  }, { passive: true });
+
   mainEl.addEventListener('toggle', e => {
     const t = e.target;
     if (!(t instanceof HTMLDetailsElement)) return;
@@ -2838,7 +3017,7 @@
     importFileEl.value = '';
     if (!file) return;
     if (file.size > S.MAX_IMPORT_BYTES) {
-      showToast('File is too large (1 MB max).');
+      showToast('File is too large (1 MB max)');
       return;
     }
     try {
@@ -2846,7 +3025,7 @@
       const imported = S.parseImportJson(text, D);
       openImportPreviewDialog(imported);
     } catch (err) {
-      showToast(err?.message || 'Invalid save file.');
+      showToast(err?.message || 'Invalid save file');
     }
   });
 
