@@ -11,6 +11,7 @@
   const VALID_EDITIONS = new Set(['legendary', 'original']);
   const VALID_BACKGROUNDS = new Set(['all', 'colonist', 'spacer', 'earthborn']);
   const VALID_THEMES = new Set(['system', 'light', 'dark']);
+  const VALID_HUB_LOCATIONS = new Set(['hub:citadel', 'hub:normandy']);
 
   function createDefaultState() {
     return {
@@ -20,9 +21,12 @@
       includePinnacleMod: false,
       background: 'all',
       theme: 'system',
+      showSquadTips: true,
+      currentLocation: '',
       missionsDone: [],
       missionsAcquired: [],
       bodiesDone: [],
+      bodyItemsDone: [],
       keepersDone: [],
       notes: ''
     };
@@ -36,22 +40,66 @@
       includePinnacleMod: Boolean(state.includePinnacleMod),
       background: state.background,
       theme: state.theme,
+      showSquadTips: state.showSquadTips !== false,
+      currentLocation: typeof state.currentLocation === 'string' ? state.currentLocation : '',
       missionsDone: [...state.missionsDone],
       missionsAcquired: [...state.missionsAcquired],
       bodiesDone: [...state.bodiesDone],
+      bodyItemsDone: Array.isArray(state.bodyItemsDone) ? [...state.bodyItemsDone] : [],
       keepersDone: [...state.keepersDone],
       notes: state.notes || ''
     };
   }
 
+  function getBodyCollectibles(body, data) {
+    if (!body || body.bodyType !== 'land' || !body.yields) return [];
+    const items = [];
+    for (const col of data.COLLECTIONS) {
+      const count = body.yields[col.id] || 0;
+      if (count <= 0) continue;
+      const singular = col.singular || col.shortLabel || col.label;
+      for (let i = 1; i <= count; i += 1) {
+        items.push({
+          id: `${body.id}::${col.id}:${i}`,
+          bodyId: body.id,
+          yieldKey: col.id,
+          index: i,
+          count,
+          label: count > 1 ? `${singular} #${i}` : singular
+        });
+      }
+    }
+    return items;
+  }
+
+  function findBody(bodyId, data) {
+    if (!data || !Array.isArray(data.SYSTEMS)) return null;
+    for (const sys of data.SYSTEMS) {
+      for (const b of sys.bodies) {
+        if (b.id === bodyId) return b;
+      }
+    }
+    return null;
+  }
+
   function collectValidIds(data) {
     const missions = new Set(data.MISSIONS.map(m => m.id));
+    const systems = new Set(data.SYSTEMS.map(s => s.id));
     const bodies = new Set();
+    const bodyItems = new Set();
+    const landBodiesWithItems = [];
     for (const sys of data.SYSTEMS) {
-      for (const b of sys.bodies) bodies.add(b.id);
+      for (const b of sys.bodies) {
+        bodies.add(b.id);
+        const items = getBodyCollectibles(b, data);
+        if (items.length) {
+          landBodiesWithItems.push({ body: b, items });
+          for (const it of items) bodyItems.add(it.id);
+        }
+      }
     }
     const keepers = new Set(data.KEEPERS.map(k => k.id));
-    return { missions, bodies, keepers };
+    return { missions, systems, bodies, bodyItems, landBodiesWithItems, keepers };
   }
 
   function filterIdList(input, validSet) {
@@ -67,6 +115,15 @@
     return out;
   }
 
+  function isValidLocationKey(value, valid) {
+    if (value === '') return true;
+    if (typeof value !== 'string') return false;
+    if (VALID_HUB_LOCATIONS.has(value)) return true;
+    if (value.startsWith('body:')) return valid.bodies.has(value.slice(5));
+    if (value.startsWith('sys:')) return valid.systems.has(value.slice(4));
+    return false;
+  }
+
   function validateState(raw, data) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
       throw new Error('Save file must be a JSON object.');
@@ -79,7 +136,31 @@
     const background = VALID_BACKGROUNDS.has(raw.background) ? raw.background : 'all';
     const theme = VALID_THEMES.has(raw.theme) ? raw.theme : 'system';
     const includePinnacleMod = Boolean(raw.includePinnacleMod);
+    const showSquadTips = typeof raw.showSquadTips === 'boolean' ? raw.showSquadTips : true;
+    const currentLocation = isValidLocationKey(raw.currentLocation, valid) ? raw.currentLocation : '';
     const notes = typeof raw.notes === 'string' ? raw.notes.slice(0, MAX_NOTES_LENGTH) : '';
+
+    const bodiesDoneSet = new Set(filterIdList(raw.bodiesDone, valid.bodies));
+    const hadBodyItems = Array.isArray(raw.bodyItemsDone);
+    const bodyItemsDoneSet = new Set(hadBodyItems ? filterIdList(raw.bodyItemsDone, valid.bodyItems) : []);
+
+    for (const { body, items } of valid.landBodiesWithItems) {
+      let checkedCount = 0;
+      for (const it of items) {
+        if (bodyItemsDoneSet.has(it.id)) checkedCount += 1;
+      }
+      if (!hadBodyItems) {
+        if (bodiesDoneSet.has(body.id)) {
+          for (const it of items) bodyItemsDoneSet.add(it.id);
+        }
+      } else if (bodiesDoneSet.has(body.id) && checkedCount === 0) {
+        for (const it of items) bodyItemsDoneSet.add(it.id);
+      } else if (checkedCount === items.length) {
+        bodiesDoneSet.add(body.id);
+      } else {
+        bodiesDoneSet.delete(body.id);
+      }
+    }
 
     return {
       format: FORMAT,
@@ -88,9 +169,12 @@
       includePinnacleMod,
       background,
       theme,
+      showSquadTips,
+      currentLocation,
       missionsDone: filterIdList(raw.missionsDone, valid.missions),
       missionsAcquired: filterIdList(raw.missionsAcquired, valid.missions),
-      bodiesDone: filterIdList(raw.bodiesDone, valid.bodies),
+      bodiesDone: [...bodiesDoneSet],
+      bodyItemsDone: [...bodyItemsDoneSet],
       keepersDone: filterIdList(raw.keepersDone, valid.keepers),
       notes
     };
@@ -143,13 +227,46 @@
     };
   }
 
-  function setBodyDone(state, id, done) {
+  function setBodyDone(state, id, done, data) {
     const bodySet = new Set(state.bodiesDone);
+    const itemSet = new Set(Array.isArray(state.bodyItemsDone) ? state.bodyItemsDone : []);
     if (done) bodySet.add(id);
     else bodySet.delete(id);
+
+    if (data) {
+      const body = findBody(id, data);
+      const items = getBodyCollectibles(body, data);
+      for (const it of items) {
+        if (done) itemSet.add(it.id);
+        else itemSet.delete(it.id);
+      }
+    }
+
     return {
       ...state,
-      bodiesDone: [...bodySet]
+      bodiesDone: [...bodySet],
+      bodyItemsDone: [...itemSet]
+    };
+  }
+
+  function setBodyItemDone(state, bodyId, itemId, done, data) {
+    const bodySet = new Set(state.bodiesDone);
+    const itemSet = new Set(Array.isArray(state.bodyItemsDone) ? state.bodyItemsDone : []);
+    if (done) itemSet.add(itemId);
+    else itemSet.delete(itemId);
+
+    const body = findBody(bodyId, data);
+    const items = getBodyCollectibles(body, data);
+    if (items.length) {
+      const allChecked = items.every(it => itemSet.has(it.id));
+      if (allChecked) bodySet.add(bodyId);
+      else bodySet.delete(bodyId);
+    }
+
+    return {
+      ...state,
+      bodiesDone: [...bodySet],
+      bodyItemsDone: [...itemSet]
     };
   }
 
@@ -166,6 +283,7 @@
   function computeProgress(state, data) {
     const mDoneSet = new Set(state.missionsDone);
     const bDoneSet = new Set(state.bodiesDone);
+    const biDoneSet = new Set(Array.isArray(state.bodyItemsDone) ? state.bodyItemsDone : []);
     const kDoneSet = new Set(state.keepersDone);
 
     let missionsTotal = 0;
@@ -191,6 +309,7 @@
     const collectionFound = {};
     const collectionTotals = {};
     const collectionLocations = {};
+    const bodyItemProgress = {};
 
     for (const col of data.COLLECTIONS) {
       collectionFound[col.id] = 0;
@@ -204,21 +323,55 @@
         bodiesTotal += 1;
         const checked = bDoneSet.has(b.id);
         if (checked) bodiesDone += 1;
-        for (const [key, count] of Object.entries(b.yields || {})) {
-          if (collectionTotals[key] === undefined) continue;
-          collectionTotals[key] += count;
-          if (checked) collectionFound[key] += count;
-          collectionLocations[key].push({
-            bodyId: b.id,
-            bodyName: b.name,
-            systemId: sys.id,
-            systemName: sys.name,
-            cluster: sys.cluster,
-            count,
-            bearing: b.bearing,
-            bodyType: b.bodyType,
-            done: checked
-          });
+
+        const makoItems = getBodyCollectibles(b, data);
+        if (makoItems.length) {
+          const itemFoundByKey = {};
+          let doneCount = 0;
+          for (const it of makoItems) {
+            if (biDoneSet.has(it.id)) {
+              doneCount += 1;
+              itemFoundByKey[it.yieldKey] = (itemFoundByKey[it.yieldKey] || 0) + 1;
+            }
+          }
+          bodyItemProgress[b.id] = { done: doneCount, total: makoItems.length };
+
+          for (const [key, count] of Object.entries(b.yields || {})) {
+            if (collectionTotals[key] === undefined) continue;
+            const foundCount = itemFoundByKey[key] || 0;
+            collectionTotals[key] += count;
+            collectionFound[key] += foundCount;
+            collectionLocations[key].push({
+              bodyId: b.id,
+              bodyName: b.name,
+              systemId: sys.id,
+              systemName: sys.name,
+              cluster: sys.cluster,
+              count,
+              foundCount,
+              bearing: b.bearing,
+              bodyType: b.bodyType,
+              done: foundCount >= count
+            });
+          }
+        } else {
+          for (const [key, count] of Object.entries(b.yields || {})) {
+            if (collectionTotals[key] === undefined) continue;
+            collectionTotals[key] += count;
+            if (checked) collectionFound[key] += count;
+            collectionLocations[key].push({
+              bodyId: b.id,
+              bodyName: b.name,
+              systemId: sys.id,
+              systemName: sys.name,
+              cluster: sys.cluster,
+              count,
+              foundCount: checked ? count : 0,
+              bearing: b.bearing,
+              bodyType: b.bodyType,
+              done: checked
+            });
+          }
         }
       }
     }
@@ -245,6 +398,7 @@
     return {
       missions: { done: missionsDone, total: missionsTotal },
       bodies: { done: bodiesDone, total: bodiesTotal },
+      bodyItemProgress,
       keepers: {
         done: keepersDone,
         needed: keepersNeeded,
@@ -288,6 +442,7 @@
     MAX_NOTES_LENGTH,
     createDefaultState,
     cloneState,
+    getBodyCollectibles,
     validateState,
     isMissionVisible,
     isBodyVisible,
@@ -295,6 +450,7 @@
     setMissionDone,
     setMissionAcquired,
     setBodyDone,
+    setBodyItemDone,
     setKeeperDone,
     computeProgress,
     exportSaveJson,

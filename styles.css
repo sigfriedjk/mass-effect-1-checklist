@@ -1259,3 +1259,194 @@ dialog::backdrop {
   opacity: 1;
   transform: translate(-50%, 0);
 }
+
+/* Location Picker & Focused Location View */
+.location-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.location-select {
+  flex: 1;
+  min-width: 0;
+  min-block-size: 44px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  color: var(--ink);
+  padding: 8px 10px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.location-banner {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.location-banner h2 {
+  font-size: 19px;
+  font-weight: 750;
+  line-height: 1.25;
+}
+
+.location-crumb {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.location-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
+}
+
+.location-section-head h3 {
+  font-size: 12.5px;
+  font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--muted);
+}
+
+.mako-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.mako-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
+}
+
+.mako-head-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mako-head-title strong {
+  font-size: 13.5px;
+}
+
+.mako-head-title span {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.mako-bulk-btn {
+  min-block-size: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+  flex: none;
+}
+
+.mako-list {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+.mako-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 12px;
+  border-bottom: 1px solid var(--line);
+  min-block-size: 44px;
+  cursor: pointer;
+}
+
+.mako-item:last-child {
+  border-bottom: 0;
+}
+
+.mako-item.done {
+  background: var(--done-soft);
+  background: color-mix(in srgb, var(--done-soft) 55%, var(--card));
+}
+
+.mako-item.done .mako-label {
+  text-decoration: line-through;
+  opacity: 0.72;
+}
+
+.mako-item input[type="checkbox"] {
+  inline-size: 20px;
+  block-size: 20px;
+  margin: 0;
+  flex: none;
+  accent-color: var(--accent);
+}
+
+.mako-label {
+  flex: 1;
+  min-width: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  padding: 10px 4px;
+}
+
+.mako-inline {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--card);
+}
+
+.inline-link-btn {
+  align-self: flex-start;
+  min-block-size: 38px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
+.location-note-box {
+  padding: 10px 12px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.card-flush > * {
+  flex-shrink: 0;
+}
+
+.group-body > * {
+  flex-shrink: 0;
+}

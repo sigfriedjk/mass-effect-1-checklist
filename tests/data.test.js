@@ -62,6 +62,7 @@ assert.deepEqual(totals, {
 for (const col of data.COLLECTIONS) {
   assert.equal(col.total, totals[col.id], `COLLECTION ${col.id} total mismatch`);
   assert.ok(col.needed <= col.total, `COLLECTION ${col.id} needed exceeds total`);
+  assert.ok(typeof col.singular === 'string' && col.singular.trim().length > 0, `COLLECTION ${col.id} missing singular label`);
 }
 
 /* Verify mission category integrity */
@@ -69,11 +70,15 @@ const validPeriods = new Set(data.PERIODS.map(p => p.id));
 const validAreas = new Set(data.AREAS.map(a => a.id));
 const validCutoffs = new Set(data.CUTOFFS.map(c => c.id));
 const validUnlock = new Set(data.UNLOCK_PERIODS.map(u => u.id));
+const validFoundAreas = new Set(['citadel', 'feros', 'noveria']);
 
 for (const m of data.MISSIONS) {
   assert.ok(validPeriods.has(m.period), `Invalid period ${m.period} on ${m.id}`);
   assert.ok(validAreas.has(m.area), `Invalid area ${m.area} on ${m.id}`);
   assert.ok(validCutoffs.has(m.cutoff), `Invalid cutoff ${m.cutoff} on ${m.id}`);
+  if (m.foundArea !== undefined && m.foundArea !== null) {
+    assert.ok(validFoundAreas.has(m.foundArea), `Invalid foundArea ${m.foundArea} on ${m.id}`);
+  }
   if (m.systemId) {
     assert.ok(systemIds.has(m.systemId), `Invalid systemId ${m.systemId} on ${m.id}`);
   }
