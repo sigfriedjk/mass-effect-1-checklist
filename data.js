@@ -96,6 +96,7 @@
     },
     {
       id: 'main_expose_saren',
+      district: 'Citadel Tower',
       title: 'Citadel: Expose Saren',
       altTitle: 'Recruit Garrus, Wrex & Tali',
       kind: 'main',
@@ -121,6 +122,7 @@
     },
     {
       id: 'unc_distress_call',
+      district: 'Presidium',
       title: 'UNC: Distress Call',
       altTitle: 'Unusual Readings',
       kind: 'assignment',
@@ -144,6 +146,7 @@
     },
     {
       id: 'unc_major_kyle',
+      district: 'C-Sec & Docking Bay',
       title: 'UNC: Major Kyle',
       altTitle: 'Strange Transmission',
       kind: 'assignment',
@@ -167,6 +170,7 @@
     },
     {
       id: 'cit_asari_consort',
+      district: 'Presidium',
       title: 'Citadel: Asari Consort',
       altTitle: null,
       kind: 'assignment',
@@ -192,6 +196,7 @@
     },
     {
       id: 'cit_xeltans_complaint',
+      district: 'Presidium',
       title: 'Citadel: Xeltan\'s Complaint',
       altTitle: null,
       kind: 'assignment',
@@ -214,6 +219,7 @@
     },
     {
       id: 'cit_presidium_prophet',
+      district: 'Presidium',
       title: 'Citadel: Presidium Prophet',
       altTitle: null,
       kind: 'assignment',
@@ -236,6 +242,7 @@
     },
     {
       id: 'cit_scan_keepers',
+      district: 'Citadel Tower',
       title: 'Citadel: Scan the Keepers',
       altTitle: null,
       kind: 'assignment',
@@ -258,6 +265,7 @@
     },
     {
       id: 'cit_jahleeds_fears',
+      district: 'C-Sec & Docking Bay',
       title: 'Citadel: Jahleed\'s Fears',
       altTitle: 'Jahleed\'s Secret',
       kind: 'assignment',
@@ -280,6 +288,7 @@
     },
     {
       id: 'cit_the_fan',
+      district: 'The Wards',
       title: 'Citadel: The Fan (x3)',
       altTitle: 'Conrad Verner',
       kind: 'assignment',
@@ -306,6 +315,7 @@
     },
     {
       id: 'cit_ritas_sister',
+      district: 'The Wards',
       title: 'Citadel: Rita\'s Sister',
       altTitle: null,
       kind: 'assignment',
@@ -331,6 +341,7 @@
     },
     {
       id: 'cit_reporters_request',
+      district: 'The Wards',
       title: 'Citadel: Reporter\'s Request',
       altTitle: null,
       kind: 'assignment',
@@ -353,6 +364,7 @@
     },
     {
       id: 'cit_signal_tracking',
+      district: 'The Wards',
       title: 'Citadel: Signal Tracking',
       altTitle: null,
       kind: 'assignment',
@@ -378,6 +390,7 @@
     },
     {
       id: 'cit_homecoming',
+      district: 'Presidium',
       title: 'Citadel: Homecoming',
       altTitle: null,
       kind: 'assignment',
@@ -403,6 +416,7 @@
     },
     {
       id: 'cit_doctor_michel',
+      district: 'The Wards',
       title: 'Citadel: Doctor Michel',
       altTitle: null,
       kind: 'assignment',
@@ -425,6 +439,7 @@
     },
     {
       id: 'cit_schells_gambler',
+      district: 'The Wards',
       title: 'Citadel: Schells the Gambler',
       altTitle: null,
       kind: 'assignment',
@@ -447,6 +462,7 @@
     },
     {
       id: 'unc_privateers',
+      district: 'Citadel Tower',
       title: 'UNC: Privateers',
       altTitle: 'Missing Persons',
       kind: 'assignment',
@@ -470,6 +486,7 @@
     },
     {
       id: 'unc_missing_marines',
+      district: 'Citadel Tower',
       title: 'UNC: Missing Marines',
       altTitle: null,
       kind: 'assignment',
@@ -493,6 +510,7 @@
     },
     {
       id: 'unc_hostile_takeover',
+      district: 'Presidium',
       title: 'UNC: Hostile Takeover',
       altTitle: 'A Person of Interest',
       kind: 'assignment',
@@ -596,6 +614,7 @@
     },
     {
       id: 'cit_snap_inspection',
+      district: 'C-Sec & Docking Bay',
       title: 'Citadel: Snap Inspection',
       altTitle: null,
       kind: 'assignment',
@@ -618,6 +637,7 @@
     },
     {
       id: 'cit_fourth_estate',
+      district: 'C-Sec & Docking Bay',
       title: 'Citadel: The Fourth Estate',
       altTitle: null,
       kind: 'assignment',
@@ -640,6 +660,7 @@
     },
     {
       id: 'cit_family_matter',
+      district: 'Presidium',
       title: 'Citadel: Family Matter',
       altTitle: null,
       kind: 'assignment',
@@ -662,6 +683,7 @@
     },
     {
       id: 'cit_asari_diplomacy',
+      district: 'Presidium',
       title: 'Citadel: Asari Diplomacy',
       altTitle: null,
       kind: 'assignment',
@@ -687,6 +709,7 @@
     },
     {
       id: 'cit_planting_bug',
+      district: 'Citadel Tower',
       title: 'Citadel: Planting a Bug',
       altTitle: null,
       kind: 'assignment',
@@ -709,6 +732,7 @@
     },
     {
       id: 'bg_colonist',
+      district: 'C-Sec & Docking Bay',
       title: 'Citadel: I Remember Me',
       altTitle: 'Colonist Background',
       kind: 'assignment',
@@ -731,6 +755,7 @@
     },
     {
       id: 'bg_spacer',
+      district: 'Wards Access',
       title: 'Citadel: Old, Unhappy, Far-Off Things',
       altTitle: 'Spacer Background',
       kind: 'assignment',
@@ -753,6 +778,7 @@
     },
     {
       id: 'bg_earthborn',
+      district: 'The Wards',
       title: 'Citadel: Old Friends',
       altTitle: 'Earthborn Background',
       kind: 'assignment',
@@ -800,6 +826,7 @@
     },
     {
       id: 'sq_wrex',
+      softDeadline: 'Before Virmire (bypasses 8 Charm/Intimidate)',
       title: 'Wrex: Family Armor',
       altTitle: null,
       kind: 'assignment',
@@ -850,6 +877,8 @@
     },
     {
       id: 'unc_besieged_base',
+      exclusiveGroup: 'alignment_80',
+      exclusiveLabel: '1 of 2 · Paragon',
       title: 'UNC: Besieged Base',
       altTitle: 'Paragon Alignment (80%+)',
       kind: 'assignment',
@@ -872,6 +901,8 @@
     },
     {
       id: 'unc_negotiation',
+      exclusiveGroup: 'alignment_80',
+      exclusiveLabel: '1 of 2 · Renegade',
       title: 'UNC: The Negotiation',
       altTitle: 'Renegade Alignment (80%+)',
       kind: 'assignment',
@@ -916,6 +947,7 @@
     },
     {
       id: 'unc_cerberus',
+      district: 'Citadel Tower',
       title: 'UNC: Cerberus',
       altTitle: null,
       kind: 'assignment',
@@ -1696,6 +1728,7 @@
     },
     {
       id: 'cit_our_own_worst_enemy',
+      district: 'The Wards',
       title: 'Citadel: Our Own Worst Enemy',
       altTitle: null,
       kind: 'assignment',
@@ -1721,6 +1754,7 @@
     },
     {
       id: 'cit_negotiators_request',
+      district: 'The Wards',
       title: 'Citadel: Negotiator\'s Request',
       altTitle: null,
       kind: 'assignment',
@@ -4164,8 +4198,8 @@
       detail: 'Squad may lock heading to ExoGeni. Finish all 5 Feros side quests before defeating the Thorian. Bring 12 Charm / 10 Intimidate to save Ethan Jeong.'
     },
     {
-      title: 'Completing 4th Plot World (Usually Virmire)',
-      detail: 'Triggers forced return to the Citadel under Lockdown. Complete ALL Citadel quests, Scan the Keepers, Conrad Verner (x3), and turn-ins (Garoth, Kahoku, Nassana) BEFORE starting your 4th plot world.'
+      title: 'Completing Your 4th Plot World',
+      detail: 'Completing whichever of Therum, Feros, Noveria, or Virmire you do 4th triggers a forced return to the Citadel under Lockdown. Finish ALL Citadel quests, Scan the Keepers, Conrad Verner (x3), and turn-ins (Garoth, Kahoku, Nassana) BEFORE finishing your 4th plot world.'
     },
     {
       title: 'Stealing the Normandy (During Lockdown)',

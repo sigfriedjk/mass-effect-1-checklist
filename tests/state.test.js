@@ -37,21 +37,27 @@ assert.equal(bgCount(def), 3);
 assert.equal(bgCount({ ...def, background: 'spacer' }), 1);
 assert.equal(bgCount({ ...def, background: 'colonist' }), 1);
 
-/* getBodyCollectibles */
+/* getBodyCollectibles (includes synthetic ::site:1 mission site for land bodies with assignmentId) */
 const chohe = data.SYSTEMS.find(s => s.id === 'cacus').bodies.find(b => b.id === 'cacus_chohe');
 const choheItems = S.getBodyCollectibles(chohe, data);
-assert.equal(choheItems.length, 5, 'Chohe should have 5 surface collectibles (3 Asari, 1 Heavy, 1 Rare)');
+assert.equal(choheItems.length, 6, 'Chohe should have 6 surface items (3 Asari, 1 Heavy, 1 Rare, 1 Mission site)');
 assert.deepEqual(choheItems.map(i => i.label), [
   'Asari Writing #1',
   'Asari Writing #2',
   'Asari Writing #3',
   'Heavy Metal',
-  'Rare Element'
+  'Rare Element',
+  'Mission site · UNC: Besieged Base (Paragon)'
 ]);
 
 const antibaar = data.SYSTEMS.find(s => s.id === 'tereshkova').bodies.find(b => b.id === 'tereshkova_antibaar');
 const antibaarItems = S.getBodyCollectibles(antibaar, data);
-assert.equal(antibaarItems.length, 4, 'Antibaar should have 4 surface collectibles (1 Prothean, 1 Heavy, 2 Light)');
+assert.equal(antibaarItems.length, 5, 'Antibaar should have 5 surface items (1 Prothean, 1 Heavy, 2 Light, 1 Mission site)');
+
+const luna = data.SYSTEMS.find(s => s.id === 'sol').bodies.find(b => b.id === 'sol_luna');
+const lunaItems = S.getBodyCollectibles(luna, data);
+assert.equal(lunaItems.length, 1, 'Luna should have 1 mission-site item');
+assert.equal(lunaItems[0].id, 'sol_luna::site:1');
 
 const orbitalBody = data.SYSTEMS.find(s => s.id === 'athens').bodies.find(b => b.id === 'athens_circe');
 assert.equal(S.getBodyCollectibles(orbitalBody, data).length, 0, 'Orbital survey bodies should return 0 Mako items');
@@ -62,7 +68,7 @@ ms = S.setBodyItemDone(ms, 'cacus_chohe', choheItems[0].id, true, data);
 assert.equal(ms.bodiesDone.includes('cacus_chohe'), false, 'Partial items must not mark planet done');
 let mp = S.computeProgress(ms, data);
 assert.equal(mp.collections.find(c => c.id === 'asari').found, 1);
-assert.deepEqual(mp.bodyItemProgress.cacus_chohe, { done: 1, total: 5 });
+assert.deepEqual(mp.bodyItemProgress.cacus_chohe, { done: 1, total: 6 });
 
 for (let i = 1; i < choheItems.length; i++) {
   ms = S.setBodyItemDone(ms, 'cacus_chohe', choheItems[i].id, true, data);
@@ -70,7 +76,7 @@ for (let i = 1; i < choheItems.length; i++) {
 assert.equal(ms.bodiesDone.includes('cacus_chohe'), true, 'Checking all surface items marks planet done');
 mp = S.computeProgress(ms, data);
 assert.equal(mp.collections.find(c => c.id === 'asari').found, 3);
-assert.deepEqual(mp.bodyItemProgress.cacus_chohe, { done: 5, total: 5 });
+assert.deepEqual(mp.bodyItemProgress.cacus_chohe, { done: 6, total: 6 });
 
 ms = S.setBodyItemDone(ms, 'cacus_chohe', choheItems[2].id, false, data);
 assert.equal(ms.bodiesDone.includes('cacus_chohe'), false, 'Unchecking 1 surface item removes planet from bodiesDone');
@@ -79,10 +85,42 @@ assert.equal(mp.collections.find(c => c.id === 'asari').found, 2);
 
 /* setBodyDone 2-way sync */
 ms = S.setBodyDone(ms, 'cacus_chohe', true, data);
-assert.equal(ms.bodyItemsDone.length, 5);
+assert.equal(ms.bodyItemsDone.length, 6);
 ms = S.setBodyDone(ms, 'cacus_chohe', false, data);
 assert.equal(ms.bodyItemsDone.length, 0);
 assert.equal(ms.bodiesDone.includes('cacus_chohe'), false);
+
+/* setBodyYieldDone (P0-4): toggling 1 yield never touches other yields or site */
+let ys = S.createDefaultState();
+ys = S.setBodyYieldDone(ys, 'phoenix_tuntau', 'asari', true, data);
+assert.deepEqual(ys.bodyItemsDone, ['phoenix_tuntau::asari:1']);
+assert.equal(ys.bodiesDone.includes('phoenix_tuntau'), false);
+ys = S.setBodyYieldDone(ys, 'phoenix_tuntau', 'heavy', true, data);
+assert.equal(ys.bodyItemsDone.includes('phoenix_tuntau::asari:1'), true);
+assert.equal(ys.bodyItemsDone.includes('phoenix_tuntau::heavy:1'), true);
+assert.equal(ys.bodyItemsDone.includes('phoenix_tuntau::light:1'), false);
+assert.equal(ys.bodyItemsDone.includes('phoenix_tuntau::site:1'), false);
+ys = S.setBodyYieldDone(ys, 'phoenix_tuntau', 'asari', false, data);
+assert.deepEqual(ys.bodyItemsDone, ['phoenix_tuntau::heavy:1']);
+/* Orbital body fallback */
+ys = S.setBodyYieldDone(ys, 'athens_circe', 'light', true, data);
+assert.equal(ys.bodiesDone.includes('athens_circe'), true);
+
+/* Mutually exclusive mission counting (alignment_80) */
+const baseProg = S.computeProgress(def, data);
+assert.equal(baseProg.missions.total, 68, 'LE1 visible missions should count alignment_80 pair as 1 slot (69 - 1)');
+const oneAlign = S.setMissionDone(def, 'unc_besieged_base', true);
+const bothAlign = S.setMissionDone(oneAlign, 'unc_negotiation', true);
+assert.equal(S.computeProgress(oneAlign, data).missions.done, 1);
+assert.equal(S.computeProgress(bothAlign, data).missions.done, 1, 'Checking both alignment quests must not exceed 1 done');
+assert.equal(
+  S.computeProgress(def, data).cutoffRemaining.before_ilos - S.computeProgress(oneAlign, data).cutoffRemaining.before_ilos,
+  1
+);
+assert.equal(
+  S.computeProgress(oneAlign, data).cutoffRemaining.before_ilos,
+  S.computeProgress(bothAlign, data).cutoffRemaining.before_ilos
+);
 
 /* Collection live calculation and quota threshold */
 let s = S.createDefaultState();
@@ -141,8 +179,40 @@ const legacy = {
 const hydrated = S.parseImportJson(JSON.stringify(legacy), data);
 assert.equal(hydrated.showSquadTips, true);
 assert.equal(hydrated.currentLocation, '');
-assert.equal(hydrated.bodyItemsDone.length, 3, 'Tuntau legacy save should hydrate 3 Mako items');
+assert.equal(hydrated.bodyItemsDone.length, 4, 'Tuntau legacy save should hydrate 3 collectibles + 1 mission site');
 assert.equal(S.computeProgress(hydrated, data).collections.find(c => c.id === 'asari').found, 1);
+
+/* Pre-P0-3 save migration (all collectibles checked + bodiesDone, missing ::site:1) */
+const preSite = {
+  ...legacy,
+  bodiesDone: ['tereshkova_antibaar', 'sol_luna'],
+  bodyItemsDone: [
+    'tereshkova_antibaar::prothean:1',
+    'tereshkova_antibaar::heavy:1',
+    'tereshkova_antibaar::light:1',
+    'tereshkova_antibaar::light:2'
+  ]
+};
+const mig = S.parseImportJson(JSON.stringify(preSite), data);
+assert.equal(mig.bodiesDone.includes('tereshkova_antibaar'), true, 'Pre-P0-3 complete planet stays done');
+assert.equal(mig.bodyItemsDone.includes('tereshkova_antibaar::site:1'), true, 'Pre-P0-3 migration auto-checks mission site');
+assert.equal(mig.bodiesDone.includes('sol_luna'), true, 'Old done Luna stays done');
+assert.equal(mig.bodyItemsDone.includes('sol_luna::site:1'), true, 'Old done Luna hydrates site item');
+
+/* Explicitly unchecked ::site:1 must stay unchecked */
+const siteUnchecked = {
+  ...legacy,
+  bodiesDone: [],
+  bodyItemsDone: [
+    'tereshkova_antibaar::prothean:1',
+    'tereshkova_antibaar::heavy:1',
+    'tereshkova_antibaar::light:1',
+    'tereshkova_antibaar::light:2'
+  ]
+};
+const keptUnchecked = S.parseImportJson(JSON.stringify(siteUnchecked), data);
+assert.equal(keptUnchecked.bodiesDone.includes('tereshkova_antibaar'), false);
+assert.equal(keptUnchecked.bodyItemsDone.includes('tereshkova_antibaar::site:1'), false);
 
 /* Dedup & unknown IDs / invalid currentLocation stripped cleanly */
 const noisy = JSON.parse(json);

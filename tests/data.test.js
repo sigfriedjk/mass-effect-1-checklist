@@ -122,4 +122,18 @@ for (const keyword of ['Therum', 'Noveria', 'Feros', 'Virmire', 'Citadel', 'UNC:
   assert.ok(guideText.includes(keyword), `SQUAD_GUIDE missing ${keyword}`);
 }
 
+/* Verify Citadel district labels match KEEPERS districts */
+const validDistricts = new Set(data.KEEPERS.map(k => k.district));
+const districted = data.MISSIONS.filter(m => m.district);
+assert.ok(districted.length >= 25, 'Expected Citadel missions to carry district tags');
+for (const m of districted) {
+  assert.ok(validDistricts.has(m.district), `Invalid district "${m.district}" on ${m.id}`);
+}
+
+/* Verify Wrex softDeadline & alignment exclusive group */
+const wrex = data.MISSIONS.find(m => m.id === 'sq_wrex');
+assert.ok(wrex && typeof wrex.softDeadline === 'string' && wrex.softDeadline.includes('Virmire'));
+const alignGroup = data.MISSIONS.filter(m => m.exclusiveGroup === 'alignment_80');
+assert.deepEqual(new Set(alignGroup.map(m => m.id)), new Set(['unc_besieged_base', 'unc_negotiation']));
+
 console.log(`data.test.js passed (${data.MISSIONS.length} missions, ${data.SYSTEMS.length} systems, ${allBodies.length} bodies, ${data.KEEPERS.length} Keepers)`);

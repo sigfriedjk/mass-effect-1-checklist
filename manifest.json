@@ -1,0 +1,16 @@
+{
+  "name": "Mass Effect 1 Completionist Checklist",
+  "short_name": "ME1 Checklist",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0d1520",
+  "theme_color": "#10233a",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

@@ -1,15 +1,17 @@
-/* Optional local preview server. Deploy index.html, styles.css, data.js, state.js, and app.js. */
+/* Optional local preview server. Deploy index.html, styles.css, data.js, state.js, app.js, manifest.json, and icon.svg. */
 'use strict';
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 
 const root = __dirname;
-const allowed = new Set(['index.html', 'styles.css', 'data.js', 'state.js', 'app.js']);
+const allowed = new Set(['index.html', 'styles.css', 'data.js', 'state.js', 'app.js', 'manifest.json', 'icon.svg']);
 const types = {
   '.html': 'text/html',
   '.js': 'text/javascript',
-  '.css': 'text/css'
+  '.css': 'text/css',
+  '.json': 'application/manifest+json',
+  '.svg': 'image/svg+xml'
 };
 
 const server = http.createServer((req, res) => {

@@ -52,10 +52,10 @@
   }
 
   function getBodyCollectibles(body, data) {
-    if (!body || body.bodyType !== 'land' || !body.yields) return [];
+    if (!body || body.bodyType !== 'land') return [];
     const items = [];
     for (const col of data.COLLECTIONS) {
-      const count = body.yields[col.id] || 0;
+      const count = (body.yields && body.yields[col.id]) || 0;
       if (count <= 0) continue;
       const singular = col.singular || col.shortLabel || col.label;
       for (let i = 1; i <= count; i += 1) {
@@ -68,6 +68,18 @@
           label: count > 1 ? `${singular} #${i}` : singular
         });
       }
+    }
+    if (body.assignmentId) {
+      items.push({
+        id: `${body.id}::site:1`,
+        bodyId: body.id,
+        yieldKey: 'site',
+        isSite: true,
+        assignmentId: body.assignmentId,
+        index: 1,
+        count: 1,
+        label: `Mission site · ${body.assignmentLabel || body.assignmentId}`
+      });
     }
     return items;
   }
@@ -145,6 +157,8 @@
     const bodyItemsDoneSet = new Set(hadBodyItems ? filterIdList(raw.bodyItemsDone, valid.bodyItems) : []);
 
     for (const { body, items } of valid.landBodiesWithItems) {
+      const siteItem = items.find(it => it.isSite);
+      const collectibleItems = items.filter(it => !it.isSite);
       let checkedCount = 0;
       for (const it of items) {
         if (bodyItemsDoneSet.has(it.id)) checkedCount += 1;
@@ -155,7 +169,16 @@
         }
       } else if (bodiesDoneSet.has(body.id) && checkedCount === 0) {
         for (const it of items) bodyItemsDoneSet.add(it.id);
-      } else if (checkedCount === items.length) {
+      } else if (
+        siteItem &&
+        !bodyItemsDoneSet.has(siteItem.id) &&
+        bodiesDoneSet.has(body.id) &&
+        collectibleItems.length > 0 &&
+        collectibleItems.every(it => bodyItemsDoneSet.has(it.id))
+      ) {
+        bodyItemsDoneSet.add(siteItem.id);
+      }
+      if (items.every(it => bodyItemsDoneSet.has(it.id))) {
         bodiesDoneSet.add(body.id);
       } else {
         bodiesDoneSet.delete(body.id);
@@ -270,6 +293,53 @@
     };
   }
 
+  function setBodyYieldDone(state, bodyId, yieldKey, done, data) {
+    const body = findBody(bodyId, data);
+    const items = getBodyCollectibles(body, data);
+    const matching = items.filter(it => it.yieldKey === yieldKey);
+    if (!matching.length) {
+      return setBodyDone(state, bodyId, done, data);
+    }
+    const bodySet = new Set(state.bodiesDone);
+    const itemSet = new Set(Array.isArray(state.bodyItemsDone) ? state.bodyItemsDone : []);
+    for (const it of matching) {
+      if (done) itemSet.add(it.id);
+      else itemSet.delete(it.id);
+    }
+    if (items.every(it => itemSet.has(it.id))) bodySet.add(bodyId);
+    else bodySet.delete(bodyId);
+
+    return {
+      ...state,
+      bodiesDone: [...bodySet],
+      bodyItemsDone: [...itemSet]
+    };
+  }
+
+  function countMissions(missions, doneSet) {
+    let total = 0;
+    let done = 0;
+    const exclusiveSeen = new Map();
+    for (const m of missions) {
+      if (m.exclusiveGroup) {
+        const prev = exclusiveSeen.get(m.exclusiveGroup);
+        if (prev === undefined) {
+          exclusiveSeen.set(m.exclusiveGroup, doneSet.has(m.id));
+        } else if (doneSet.has(m.id)) {
+          exclusiveSeen.set(m.exclusiveGroup, true);
+        }
+        continue;
+      }
+      total += 1;
+      if (doneSet.has(m.id)) done += 1;
+    }
+    for (const groupDone of exclusiveSeen.values()) {
+      total += 1;
+      if (groupDone) done += 1;
+    }
+    return { done, total };
+  }
+
   function setKeeperDone(state, id, done) {
     const kSet = new Set(state.keepersDone);
     if (done) kSet.add(id);
@@ -286,21 +356,35 @@
     const biDoneSet = new Set(Array.isArray(state.bodyItemsDone) ? state.bodyItemsDone : []);
     const kDoneSet = new Set(state.keepersDone);
 
-    let missionsTotal = 0;
-    let missionsDone = 0;
+    const visibleMissions = data.MISSIONS.filter(m => isMissionVisible(m, state));
+    const missionCounts = countMissions(visibleMissions, mDoneSet);
+    const missionsTotal = missionCounts.total;
+    const missionsDone = missionCounts.done;
     const cutoffRemaining = {};
 
     for (const c of data.CUTOFFS) {
       cutoffRemaining[c.id] = 0;
     }
 
-    for (const m of data.MISSIONS) {
-      if (!isMissionVisible(m, state)) continue;
-      missionsTotal += 1;
-      if (mDoneSet.has(m.id)) {
-        missionsDone += 1;
-      } else {
+    const exclusiveCutoffs = new Map();
+    for (const m of visibleMissions) {
+      if (m.exclusiveGroup) {
+        const key = `${m.exclusiveGroup}::${m.cutoff}`;
+        const prev = exclusiveCutoffs.get(key);
+        if (!prev) {
+          exclusiveCutoffs.set(key, { cutoff: m.cutoff, done: mDoneSet.has(m.id) });
+        } else if (mDoneSet.has(m.id)) {
+          prev.done = true;
+        }
+        continue;
+      }
+      if (!mDoneSet.has(m.id)) {
         cutoffRemaining[m.cutoff] = (cutoffRemaining[m.cutoff] || 0) + 1;
+      }
+    }
+    for (const entry of exclusiveCutoffs.values()) {
+      if (!entry.done) {
+        cutoffRemaining[entry.cutoff] = (cutoffRemaining[entry.cutoff] || 0) + 1;
       }
     }
 
@@ -351,6 +435,7 @@
               foundCount,
               bearing: b.bearing,
               bodyType: b.bodyType,
+              routeOrder: sys.routeOrder,
               done: foundCount >= count
             });
           }
@@ -369,6 +454,7 @@
               foundCount: checked ? count : 0,
               bearing: b.bearing,
               bodyType: b.bodyType,
+              routeOrder: sys.routeOrder,
               done: checked
             });
           }
@@ -451,6 +537,8 @@
     setMissionAcquired,
     setBodyDone,
     setBodyItemDone,
+    setBodyYieldDone,
+    countMissions,
     setKeeperDone,
     computeProgress,
     exportSaveJson,
