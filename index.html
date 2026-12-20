@@ -13,10 +13,10 @@
   <title>ME1 Checklist</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="styles.css?v=6">
-  <script src="data.js?v=6" defer></script>
-  <script src="state.js?v=6" defer></script>
-  <script src="app.js?v=6" defer></script>
+  <link rel="stylesheet" href="styles.css?v=8">
+  <script src="data.js?v=8" defer></script>
+  <script src="state.js?v=8" defer></script>
+  <script src="app.js?v=8" defer></script>
 </head>
 <body>
   <div class="app">
@@ -31,16 +31,12 @@
         </svg>
       </div>
       <div class="brand">
-        <div class="brand-title-row">
-          <h1>ME1 Checklist</h1>
-          <span class="header-ed" id="edition-badge">LE1</span>
-          <span class="save-state" id="save-state" role="status">Saved</span>
-        </div>
-        <button type="button" class="cutoff-meter-btn" id="cutoff-meter">Before 4th plot world: …</button>
+        <h1>ME1/LE1 Checklist</h1>
+        <span class="save-state" id="save-state" role="status">Saved</span>
       </div>
       <div class="header-actions">
-        <button type="button" class="icon-button" id="undo-btn" aria-label="Undo last change" disabled>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+        <button type="button" class="icon-button toggle-icon-btn" id="hide-done-btn" aria-pressed="false" aria-label="Hide completed items" title="Hide completed items">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
         </button>
         <button type="button" class="icon-button" id="menu-button" aria-label="Open settings and save menu" aria-haspopup="dialog">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>

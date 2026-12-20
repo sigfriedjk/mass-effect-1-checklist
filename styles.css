@@ -400,7 +400,7 @@ a {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-block-size: 64px;
+  min-block-size: 56px;
   padding: env(safe-area-inset-top) 4px 0 16px;
   flex: none;
   border: 0;
@@ -437,15 +437,8 @@ a {
   flex: 1;
   min-width: 0;
   display: flex;
-  flex-direction: column;
-  gap: 0;
-}
-
-.brand-title-row {
-  display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
-  min-width: 0;
 }
 
 .brand h1 {
@@ -453,14 +446,6 @@ a {
   letter-spacing: 0;
   white-space: nowrap;
   color: var(--md-sys-color-on-surface);
-}
-
-.header-ed {
-  font: var(--ts-label-medium);
-  letter-spacing: 0.5px;
-  color: var(--md-sys-color-on-surface-variant);
-  white-space: nowrap;
-  flex: none;
 }
 
 .save-state:not([data-warning="true"]) {
@@ -489,33 +474,15 @@ a {
   margin-left: auto;
 }
 
-.cutoff-meter-btn {
-  align-self: flex-start;
-  background: transparent;
-  border: 0;
-  padding: 2px 0;
-  margin: -2px 0 0;
-  min-block-size: 24px;
-  color: var(--md-sys-color-on-surface-variant);
-  font: var(--ts-label-medium);
-  letter-spacing: 0.4px;
-  text-align: left;
-  font-variant-numeric: tabular-nums;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.cutoff-meter-btn:hover,
-.cutoff-meter-btn:focus-visible {
-  color: var(--md-sys-color-primary);
-}
-
 .header-actions {
   display: flex;
   align-items: center;
   flex: none;
+}
+
+.toggle-icon-btn[aria-pressed="true"] {
+  background-color: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
 }
 
 .icon-button {
@@ -791,6 +758,11 @@ dialog .segmented button {
   display: none;
 }
 
+.chip-row.wrap-chips {
+  flex-wrap: wrap;
+  overflow-x: visible;
+}
+
 .chip-row-label {
   font: var(--ts-label-medium);
   color: var(--md-sys-color-on-surface-variant);
@@ -839,30 +811,15 @@ dialog .segmented button {
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
-.toggle-all-btn {
-  min-block-size: 44px;
-  border: 0;
-  border-radius: var(--shape-full);
-  background-color: transparent;
-  color: var(--md-sys-color-primary);
-  font: var(--ts-label-large);
-  letter-spacing: 0.1px;
-  padding: 0 12px;
-  white-space: nowrap;
-  flex: none;
-}
-
-[data-toggle-all][aria-expanded="true"] .label-expand,
-[data-toggle-all][aria-expanded="false"] .label-collapse {
-  display: none;
-}
-
-/* Here tab sticky location search-bar pill */
+/* Here tab sticky stacked location selects */
 .location-sticky {
   position: sticky;
   top: calc(-1 * var(--main-pad-top));
   margin: calc(-1 * var(--main-pad-top)) calc(-1 * var(--main-pad-x)) 0;
-  padding: 8px var(--main-pad-x);
+  padding: 6px var(--main-pad-x) 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
   background-color: var(--md-sys-color-surface);
   z-index: 6;
   flex-shrink: 0;
@@ -872,12 +829,17 @@ dialog .segmented button {
   display: flex;
   align-items: center;
   gap: 4px;
-  min-block-size: 56px;
+  min-block-size: 48px;
   padding: 0 4px 0 16px;
   border-radius: var(--shape-full);
   background-color: var(--md-sys-color-surface-container-high);
   color: var(--md-sys-color-on-surface-variant);
   flex-shrink: 0;
+}
+
+.location-bar.sub-select {
+  padding: 0 12px 0 16px;
+  background-color: var(--md-sys-color-surface-container);
 }
 
 .location-bar.search-mode {
@@ -1047,31 +1009,6 @@ dialog .segmented button {
 .loc-title {
   font: var(--ts-headline-small);
   color: var(--md-sys-color-on-surface);
-}
-
-.loc-status {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font: 500 14px/20px var(--font);
-  margin-top: 2px;
-}
-
-.loc-status.tone-error {
-  color: var(--md-sys-color-error);
-  font-weight: 600;
-}
-
-.loc-status.tone-success {
-  color: var(--app-color-success);
-}
-
-.loc-status.tone-neutral {
-  color: var(--md-sys-color-on-surface-variant);
-}
-
-.loc-status.tone-neutral .ic {
-  color: var(--app-color-success);
 }
 
 .loc-meta {
@@ -2231,4 +2168,69 @@ dialog::backdrop {
   .toast {
     bottom: calc(80px + 16px + 12px);
   }
+}
+
+/* Simple tonal picker rows (Here category lists) */
+.picker-row {
+  position: relative;
+  width: 100%;
+  min-block-size: 48px;
+  padding: 10px 16px;
+  border: 0;
+  background-color: transparent;
+  background-image: linear-gradient(color-mix(in srgb, currentColor var(--sl, 0%), transparent) 0 0);
+  color: var(--md-sys-color-on-surface);
+  text-align: left;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+}
+
+.picker-row:hover {
+  --sl: var(--sl-hover);
+}
+
+.picker-row:focus-visible {
+  --sl: var(--sl-focus);
+  outline-offset: -2px;
+}
+
+.picker-row:active {
+  --sl: var(--sl-press);
+}
+
+.picker-row + .picker-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 16px;
+  right: 0;
+  height: 1px;
+  background-color: var(--md-sys-color-outline-variant);
+  pointer-events: none;
+}
+
+.picker-row-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.picker-row-title {
+  font: 500 16px/22px var(--font);
+  color: var(--md-sys-color-on-surface);
+}
+
+.picker-row-sub {
+  font: var(--ts-body-small);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.picker-row.is-done .picker-row-title {
+  color: var(--md-sys-color-on-surface-variant);
+  font-weight: 400;
 }
