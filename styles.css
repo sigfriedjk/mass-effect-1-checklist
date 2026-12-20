@@ -293,10 +293,9 @@ a {
   .mini-chip,
   .segmented button,
   .group-details > summary,
-  .item-details > summary,
   .done-collapse > summary,
-  .row-check-label,
-  .mako-item,
+  .check-hit,
+  .row-expand-btn,
   .quick-pick-btn,
   .acq-btn,
   .mako-bulk-btn,
@@ -313,10 +312,9 @@ a {
   .mini-chip,
   .segmented button,
   .group-details > summary,
-  .item-details > summary,
   .done-collapse > summary,
-  .row-check-label,
-  .mako-item,
+  .check-hit,
+  .row-expand-btn,
   .quick-pick-btn,
   .acq-btn,
   .mako-bulk-btn,
@@ -333,10 +331,9 @@ a {
   .mini-chip,
   .segmented button,
   .group-details > summary,
-  .item-details > summary,
   .done-collapse > summary,
-  .row-check-label,
-  .mako-item,
+  .check-hit,
+  .row-expand-btn,
   .quick-pick-btn,
   .acq-btn,
   .mako-bulk-btn,
@@ -353,10 +350,9 @@ a {
   .mini-chip,
   .segmented button,
   .group-details > summary,
-  .item-details > summary,
   .done-collapse > summary,
-  .row-check-label,
-  .mako-item,
+  .check-hit,
+  .row-expand-btn,
   .quick-pick-btn,
   .acq-btn,
   .mako-bulk-btn,
@@ -1232,7 +1228,7 @@ dialog .segmented button {
 
 @media (prefers-reduced-motion: no-preference) {
   .group-details > summary::after,
-  .item-details > summary::after,
+  .row-chevron,
   .done-collapse > summary::after {
     transition: rotate 0.18s ease;
   }
@@ -1350,7 +1346,7 @@ dialog > .callout {
 /* M3 List Items (2- and 3-line anatomy, inset hairline dividers via ::before) */
 .item-row {
   position: relative;
-  padding: 8px 16px;
+  padding: 2px 16px;
   border: 0;
   display: flex;
   flex-direction: column;
@@ -1371,33 +1367,73 @@ dialog > .callout {
 .item-main {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: 6px;
 }
 
-.row-check-label {
+.check-hit {
+  flex: none;
+  inline-size: 44px;
+  block-size: 44px;
+  margin-inline-start: -10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--shape-full);
+  cursor: pointer;
+}
+
+.check-hit input[type="checkbox"] {
+  inline-size: 18px;
+  block-size: 18px;
+  margin: 0;
+  flex: none;
+  cursor: pointer;
+  accent-color: var(--md-sys-color-primary);
+}
+
+.row-expand-btn {
   flex: 1;
   min-width: 0;
   display: flex;
   align-items: flex-start;
-  gap: 16px;
-  min-block-size: 48px;
-  padding: 4px 0;
+  gap: 8px;
+  min-block-size: 44px;
+  padding: 10px 6px 10px 2px;
+  margin-inline-start: -2px;
+  border: 0;
   border-radius: var(--shape-sm);
+  background-color: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
   cursor: pointer;
 }
 
-.row-check-label:focus-within {
+.row-expand-btn:focus-visible {
   outline-offset: -2px;
 }
 
-.row-check-label input[type="checkbox"],
-.mako-item input[type="checkbox"] {
+.row-static {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 0;
+}
+
+.row-chevron {
   inline-size: 18px;
   block-size: 18px;
-  margin: 3px;
+  margin-top: 3px;
   flex: none;
-  cursor: pointer;
-  accent-color: var(--md-sys-color-primary);
+  background-color: var(--md-sys-color-on-surface-variant);
+  opacity: 0.72;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.row-expand-btn[aria-expanded="true"] .row-chevron {
+  rotate: 180deg;
+  background-color: var(--md-sys-color-primary);
+  opacity: 1;
 }
 
 .item-content {
@@ -1470,41 +1506,13 @@ dialog > .callout {
   padding-inline-start: 10px;
 }
 
-/* Inline expandable item details (trailing chevron, aligned to 56px column) */
-.item-details {
-  margin-left: 40px;
+/* Inline expandable item details (aligned to 56px column) */
+.detail-panel {
+  margin: 4px 0 8px 40px;
 }
 
-.item-details > summary {
-  list-style: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-block-size: 44px;
-  font: var(--ts-label-large);
-  letter-spacing: 0.1px;
-  color: var(--md-sys-color-primary);
-  cursor: pointer;
-  padding: 0 8px 0 0;
-  border-radius: var(--shape-sm);
-}
-
-.item-details > summary::-webkit-details-marker {
+.detail-panel[hidden] {
   display: none;
-}
-
-.item-details > summary::after {
-  content: "";
-  inline-size: 18px;
-  block-size: 18px;
-  flex: none;
-  background-color: currentColor;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") center / contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") center / contain no-repeat;
-}
-
-.item-details[open] > summary::after {
-  rotate: 180deg;
 }
 
 .detail-body {
@@ -1518,7 +1526,7 @@ dialog > .callout {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-bottom: 8px;
+  margin-bottom: 0;
   overflow-wrap: anywhere;
 }
 
@@ -1609,11 +1617,10 @@ dialog > .callout {
 .mako-item {
   position: relative;
   display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 8px 16px;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 2px 16px;
   min-block-size: 48px;
-  cursor: pointer;
 }
 
 .mako-item + .mako-item::before {
@@ -1628,17 +1635,13 @@ dialog > .callout {
 }
 
 .mako-item.is-site {
-  align-items: flex-start;
-  padding-block: 10px;
-}
-
-.mako-item.is-site input[type="checkbox"] {
-  margin-top: 3px;
+  padding-block: 4px;
 }
 
 .mako-label {
   flex: 1;
   min-width: 0;
+  padding: 10px 0;
   font: var(--ts-body-large);
   letter-spacing: 0.15px;
   color: var(--md-sys-color-on-surface);

@@ -65,8 +65,7 @@
     before_leave_feros: 'Before leaving Feros',
     before_lockdown: 'Before Lockdown',
     during_virmire: 'During Virmire',
-    before_steal_normandy: 'Before stealing Normandy',
-    before_ilos: 'Before Ilos'
+    before_steal_normandy: 'Before stealing Normandy'
   };
 
   /* Trusted constant inline SVG icons (no external icon fonts or CDNs) */
@@ -277,6 +276,58 @@
 
   function indicatorChip({ tone, icon: ic, text }) {
     return el('span', { class: `ind ind-${tone}` }, ic ? icon(ic, 'ic xs') : null, text);
+  }
+
+  function checkHit(cbId, inputProps) {
+    return el('label', { class: 'check-hit', for: cbId },
+      el('input', { id: cbId, type: 'checkbox', ...inputProps })
+    );
+  }
+
+  function buildExpandableRow({
+    rowClass = 'item-row',
+    cbId,
+    inputProps,
+    contentNodes,
+    trailingNode = null,
+    detailKey = null,
+    detailNodes = null
+  }) {
+    const hasDetails = Boolean(detailKey && detailNodes && detailNodes.length);
+    const isOpen = hasDetails && openDetails.has(detailKey);
+    const panelId = hasDetails ? `det-${cbId}` : null;
+    const rowEl = el('div', { class: `${rowClass}${isOpen ? ' is-open' : ''}` });
+    const contentEl = el('span', { class: 'item-content' }, ...contentNodes);
+
+    let panelEl = null;
+    let bodyEl;
+    if (hasDetails) {
+      panelEl = el('div', { id: panelId, class: 'detail-panel', hidden: !isOpen },
+        el('div', { class: 'detail-body' }, detailNodes)
+      );
+      bodyEl = el('button', {
+        type: 'button',
+        class: 'row-expand-btn',
+        'aria-expanded': isOpen ? 'true' : 'false',
+        'aria-controls': panelId,
+        onclick: () => {
+          const nextOpen = !openDetails.has(detailKey);
+          if (nextOpen) openDetails.add(detailKey);
+          else openDetails.delete(detailKey);
+          bodyEl.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+          panelEl.hidden = !nextOpen;
+          rowEl.classList.toggle('is-open', nextOpen);
+        }
+      }, contentEl, el('span', { class: 'row-chevron', 'aria-hidden': 'true' }));
+    } else {
+      bodyEl = el('div', { class: 'row-static' }, contentEl);
+    }
+
+    rowEl.append(
+      el('div', { class: 'item-main' }, checkHit(cbId, inputProps), bodyEl, trailingNode)
+    );
+    if (panelEl) rowEl.append(panelEl);
+    return rowEl;
   }
 
   function cap(s) {
@@ -876,11 +927,10 @@
           el('span', { class: 'li-support' }, it.label.replace(/^Mission site · /, ''))
         )
         : el('span', { class: 'mako-label' }, it.label);
-      return el('label', { class: `mako-item${checked ? ' done' : ''}${it.isSite ? ' is-site' : ''}`, for: cbId },
-        el('input', {
-          id: cbId,
-          type: 'checkbox',
+      return el('div', { class: `mako-item${checked ? ' done' : ''}${it.isSite ? ' is-site' : ''}` },
+        checkHit(cbId, {
           checked,
+          'aria-label': `Mark ${it.label} done`,
           onchange: e => commit(S.setBodyItemDone(state, body.id, it.id, e.target.checked, D))
         }),
         labelNode
@@ -954,14 +1004,12 @@
         keeperBody.push(
           el('div', { class: `item-row${isDone ? ' done' : ''}` },
             el('div', { class: 'item-main' },
-              el('label', { class: 'row-check-label', for: cbId },
-                el('input', {
-                  id: cbId,
-                  type: 'checkbox',
-                  checked: isDone,
-                  'aria-label': `Keeper: ${k.label}`,
-                  onchange: e => commit(S.setKeeperDone(state, k.id, e.target.checked))
-                }),
+              checkHit(cbId, {
+                checked: isDone,
+                'aria-label': `Keeper: ${k.label}`,
+                onchange: e => commit(S.setKeeperDone(state, k.id, e.target.checked))
+              }),
+              el('div', { class: 'row-static' },
                 el('span', { class: 'item-content' },
                   el('span', { class: 'item-title' }, k.label),
                   k.note ? el('span', { class: 'li-support' }, k.note) : null
@@ -1603,16 +1651,17 @@
         const cbId = `loc-body-cb-${body.id}`;
         makoCards.push(
           el('div', { class: 'card' },
-            el('label', { class: 'row-check-label', for: cbId },
-              el('input', {
-                id: cbId,
-                type: 'checkbox',
+            el('div', { class: 'item-main' },
+              checkHit(cbId, {
                 checked: isDone,
+                'aria-label': `Mark ${body.name} ${body.bodyType === 'survey' ? 'surveyed' : 'completed'}`,
                 onchange: e => commit(S.setBodyDone(state, body.id, e.target.checked, D))
               }),
-              el('span', { class: 'item-content' },
-                el('span', { class: 'item-title' }, `Mark ${body.name} ${body.bodyType === 'survey' ? 'surveyed' : 'completed'}`),
-                body.notes ? el('span', { class: 'li-support' }, body.notes) : null
+              el('div', { class: 'row-static' },
+                el('span', { class: 'item-content' },
+                  el('span', { class: 'item-title' }, `Mark ${body.name} ${body.bodyType === 'survey' ? 'surveyed' : 'completed'}`),
+                  body.notes ? el('span', { class: 'li-support' }, body.notes) : null
+                )
               )
             )
           )
@@ -1836,15 +1885,7 @@
     const cbId = `m-cb-${activeTab}-${state.currentLocation ? 'loc' : 'all'}-${m.id}`;
     const detailKey = `md:${m.id}`;
 
-    const activeHubArea = state.currentLocation.startsWith('hub:')
-      ? state.currentLocation.slice(4)
-      : state.currentLocation.startsWith('body:')
-        ? (BODY_TO_MISSION_AREA[state.currentLocation.slice(5)] || null)
-        : null;
-    const pickupHere = m.foundArea && m.foundArea !== m.area && activeHubArea === m.foundArea;
-
     const segs = [];
-    if (pickupHere) segs.push({ text: 'Pick up here', tone: 'primary' });
     if (m.kind === 'main') segs.push({ text: 'Main', tone: 'primary' });
     else if (m.kind === 'dlc') segs.push({ text: m.edition === 'original' ? 'DLC · Original' : 'DLC', tone: 'primary' });
     if (m.exclusiveLabel) segs.push(m.exclusiveLabel);
@@ -1904,43 +1945,31 @@
 
     const subtitleText = focusCompact ? (m.found || m.altTitle || null) : (m.altTitle || null);
 
-    return el('div', { class: `item-row${isDone ? ' done' : ''}` },
-      el('div', { class: 'item-main' },
-        el('label', { class: 'row-check-label', for: cbId },
-          el('input', {
-            id: cbId,
-            type: 'checkbox',
-            checked: isDone,
-            'aria-label': `Mark ${m.title} done`,
-            onchange: e => commit(S.setMissionDone(state, m.id, e.target.checked))
-          }),
-          el('span', { class: 'item-content' },
-            el('span', { class: 'item-title' }, m.title),
-            subtitleText ? el('span', { class: 'li-support' }, subtitleText) : null,
-            metaLine(segs, 'li-meta', inds.slice(0, 2).map(indicatorChip))
-          )
-        ),
-        m.trackAcquired && !isDone
-          ? el('button', {
-            type: 'button',
-            class: 'acq-btn',
-            'aria-pressed': isAcq ? 'true' : 'false',
-            'aria-label': `Mark ${m.title} picked up`,
-            onclick: () => commit(S.setMissionAcquired(state, m.id, !isAcq))
-          }, isAcq ? [icon('check', 'ic xs'), 'Picked up'] : 'Picked up?')
-          : null
-      ),
-      detailBody.length
-        ? el('details', {
-          class: 'item-details',
-          open: openDetails.has(detailKey),
-          dataset: { detailKey }
-        },
-          el('summary', null, 'Details'),
-          el('div', { class: 'detail-body' }, detailBody)
-        )
-        : null
-    );
+    return buildExpandableRow({
+      rowClass: `item-row${isDone ? ' done' : ''}`,
+      cbId,
+      inputProps: {
+        checked: isDone,
+        'aria-label': `Mark ${m.title} done`,
+        onchange: e => commit(S.setMissionDone(state, m.id, e.target.checked))
+      },
+      contentNodes: [
+        el('span', { class: 'item-title' }, m.title),
+        subtitleText ? el('span', { class: 'li-support' }, subtitleText) : null,
+        metaLine(segs, 'li-meta', inds.slice(0, 2).map(indicatorChip))
+      ],
+      trailingNode: m.trackAcquired && !isDone
+        ? el('button', {
+          type: 'button',
+          class: 'acq-btn',
+          'aria-pressed': isAcq ? 'true' : 'false',
+          'aria-label': `Mark ${m.title} picked up`,
+          onclick: () => commit(S.setMissionAcquired(state, m.id, !isAcq))
+        }, isAcq ? [icon('check', 'ic xs'), 'Picked up'] : 'Picked up?')
+        : null,
+      detailKey,
+      detailNodes: detailBody
+    });
   }
 
   function buildPeriodCallout(periodId, progress) {
@@ -2227,36 +2256,26 @@
       );
     }
 
-    const summaryLabel = bp ? 'Surface items' : 'Notes & link';
-
-    return el('div', { class: `item-row${isDone ? ' done' : ''}` },
-      el('div', { class: 'item-main' },
-        el('label', { class: 'row-check-label', for: cbId },
-          el('input', {
-            id: cbId,
-            type: 'checkbox',
-            checked: isDone,
-            indeterminate: isPartial,
-            'aria-label': `Mark ${b.name} surveyed or completed`,
-            onchange: e => commit(S.setBodyDone(state, b.id, e.target.checked, D))
-          }),
-          el('span', { class: 'item-content' },
-            el('span', { class: 'item-title-row' },
-              el('span', { class: 'item-title' }, b.name),
-              bp ? el('span', { class: `count${bp.done >= bp.total ? ' complete' : ''}` }, `${bp.done}/${bp.total}`) : null
-            ),
-            showSystemName ? el('span', { class: 'li-support' }, `${sys.name} · ${formatRoute(sys)}`) : null,
-            metaLine(segs)
-          )
-        )
-      ),
-      extra.length
-        ? el('details', { class: 'item-details', open: openDetails.has(detailKey), dataset: { detailKey } },
-          el('summary', null, summaryLabel),
-          el('div', { class: 'detail-body' }, extra)
-        )
-        : null
-    );
+    return buildExpandableRow({
+      rowClass: `item-row${isDone ? ' done' : ''}`,
+      cbId,
+      inputProps: {
+        checked: isDone,
+        indeterminate: isPartial,
+        'aria-label': `Mark ${b.name} surveyed or completed`,
+        onchange: e => commit(S.setBodyDone(state, b.id, e.target.checked, D))
+      },
+      contentNodes: [
+        el('span', { class: 'item-title-row' },
+          el('span', { class: 'item-title' }, b.name),
+          bp ? el('span', { class: `count${bp.done >= bp.total ? ' complete' : ''}` }, `${bp.done}/${bp.total}`) : null
+        ),
+        showSystemName ? el('span', { class: 'li-support' }, `${sys.name} · ${formatRoute(sys)}`) : null,
+        metaLine(segs)
+      ],
+      detailKey,
+      detailNodes: extra
+    });
   }
 
   function renderGalaxy(progress) {
@@ -2440,15 +2459,13 @@
             const routePrefix = Array.isArray(routeArr) && routeArr.length ? `#${routeArr[0]} · ` : '';
             return el('div', { class: `item-row${loc.done ? ' done' : ''}` },
               el('div', { class: 'item-main' },
-                el('label', { class: 'row-check-label', for: cbId },
-                  el('input', {
-                    id: cbId,
-                    type: 'checkbox',
-                    checked: loc.done,
-                    indeterminate: isPartial,
-                    'aria-label': `Mark ${c.shortLabel} on ${loc.bodyName} collected`,
-                    onchange: e => commit(S.setBodyYieldDone(state, loc.bodyId, c.id, e.target.checked, D))
-                  }),
+                checkHit(cbId, {
+                  checked: loc.done,
+                  indeterminate: isPartial,
+                  'aria-label': `Mark ${c.shortLabel} on ${loc.bodyName} collected`,
+                  onchange: e => commit(S.setBodyYieldDone(state, loc.bodyId, c.id, e.target.checked, D))
+                }),
+                el('div', { class: 'row-static' },
                   el('span', { class: 'item-content' },
                     el('span', { class: 'item-title' }, `${loc.bodyName}${countSuffix}`),
                     el('span', { class: 'li-support' }, `${routePrefix}${loc.cluster} › ${loc.systemName}${loc.bearing ? ` · ${loc.bearing}` : ''}`)
@@ -2925,9 +2942,6 @@
     if (t.dataset.groupKey) {
       if (t.open) openGroups.add(t.dataset.groupKey);
       else openGroups.delete(t.dataset.groupKey);
-    } else if (t.dataset.detailKey) {
-      if (t.open) openDetails.add(t.dataset.detailKey);
-      else openDetails.delete(t.dataset.detailKey);
     }
   }, { capture: true });
 
